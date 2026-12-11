@@ -1,16 +1,17 @@
 # Partials
 
 Maud does not have a built-in concept of partials or sub-templates.
-Instead, you can compose your markup with any function that returns `Markup`.
+Instead, compose templates with functions that return `impl ToHtml`.
+This keeps each partial lazy and avoids allocating an intermediate `Html`.
 
 The following example defines a `header` and `footer` function.
 These functions are combined to form the final `page`.
 
 ```rust
-use maud::{DOCTYPE, html, Markup};
+use maud::{DOCTYPE, ToHtml, html};
 
 /// A basic header with a dynamic `page_title`.
-fn header(page_title: &str) -> Markup {
+fn header(page_title: &str) -> impl ToHtml {
     html! {
         (DOCTYPE)
         meta charset="utf-8";
@@ -19,7 +20,7 @@ fn header(page_title: &str) -> Markup {
 }
 
 /// A static footer.
-fn footer() -> Markup {
+fn footer() -> impl ToHtml {
     html! {
         footer {
             a href="rss.atom" { "RSS Feed" }
@@ -27,10 +28,10 @@ fn footer() -> Markup {
     }
 }
 
-/// The final Markup, including `header` and `footer`.
+/// The final page template, including `header` and `footer`.
 ///
-/// Additionally takes a `greeting_box` that's `Markup`, not `&str`.
-pub fn page(title: &str, greeting_box: Markup) -> Markup {
+/// Additionally takes a `greeting_box` that implements `ToHtml`, not `&str`.
+pub fn page(title: &str, greeting_box: impl ToHtml) -> impl ToHtml {
     html! {
         // Add the header markup to the page
         (header(title))
@@ -45,9 +46,12 @@ Using the `page` function will return the markup for the whole page.
 Here's an example:
 
 ```rust
-# use maud::{html, Markup};
-# fn page(title: &str, greeting_box: Markup) -> Markup { greeting_box }
-page("Hello!", html! {
+# use maud::{html, ToHtml};
+# fn page(title: &str, greeting_box: impl ToHtml) -> impl ToHtml {
+#     html! { (title) (greeting_box) }
+# }
+let page = page("Hello!", html! {
     div { "Greetings, Maud." }
 });
+println!("{}", page.to_html().into_string());
 ```

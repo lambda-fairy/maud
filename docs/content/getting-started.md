@@ -19,21 +19,22 @@ maud = "*"
 Then save the following to `src/main.rs`:
 
 ```rust
-use maud::html;
+use maud::{ToHtml, html};
 
 fn main() {
     let name = "Lyra";
     let markup = html! {
         p { "Hi, " (name) "!" }
     };
-    println!("{}", markup.into_string());
+    println!("{}", markup.to_html().into_string());
 }
 ```
 
 `html!` takes a single argument: a template using Maud's custom syntax.
-This call expands to an expression of type [`Markup`][Markup], which can then be converted to a `String` using `.into_string()`.
+This call returns a value that implements [`ToHtml`][ToHtml]. Call `.to_html()` to render it to [`Html`][Html], which can then be converted to a `String` using `.into_string()`.
 
-[Markup]: https://docs.rs/maud/*/maud/type.Markup.html
+[Html]: https://docs.rs/maud/*/maud/struct.Html.html
+[ToHtml]: https://docs.rs/maud/*/maud/trait.ToHtml.html
 
 Run this program with `cargo run`, and you should get the following:
 

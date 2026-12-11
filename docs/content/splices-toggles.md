@@ -29,16 +29,13 @@ This can be helpful for complex expressions that would be difficult to read othe
 # impl Bar { fn format(self, _: &str) -> &str { "" } }
 # fn something_convertible_to_foo() -> Option<Foo> { Some(Foo) }
 # fn test() -> Option<()> {
-# let _ = maud::
-html! {
+use maud::{ToHtml, html};
+let f: Foo = something_convertible_to_foo()?;
+let _ = html! {
     p {
-        ({
-            let f: Foo = something_convertible_to_foo()?;
-            f.time().format("%H%Mh")
-        })
+        (f.time().format("%H%Mh"))
     }
-}
-# ;
+};
 # Some(())
 # }
 ```
@@ -92,26 +89,26 @@ html! {
 
 ### What can be spliced?
 
-You can splice any value that implements [`Render`][Render].
+You can splice any value that implements [`ToHtml`][ToHtml] or [`Display`][Display].
 Most primitive types (such as `str` and `i32`) implement this trait, so they should work out of the box.
 
-To get this behavior for a custom type, you can implement the [`Render`][Render] trait by hand.
-The [`PreEscaped`][PreEscaped] wrapper type, which outputs its argument without escaping, works this way.
+To customize rendering for a custom type, implement the [`ToHtml`][ToHtml] trait.
+To insert already-safe HTML without escaping, use [`Html::from_already_escaped`][from-already-escaped].
 See the [traits](render-trait.md) section for details.
 
 ```rust
-use maud::PreEscaped;
+use maud::{Html, html};
 let post = "<p>Pre-escaped</p>";
-# let _ = maud::
-html! {
+let _ = html! {
     h1 { "My super duper blog post" }
-    (PreEscaped(post))
-}
-# ;
+    // XSS-SAFETY: This hardcoded HTML contains no user input.
+    (Html::from_already_escaped_const(post))
+};
 ```
 
-[Render]: https://docs.rs/maud/*/maud/trait.Render.html
-[PreEscaped]: https://docs.rs/maud/*/maud/struct.PreEscaped.html
+[ToHtml]: https://docs.rs/maud/*/maud/trait.ToHtml.html
+[Display]: https://doc.rust-lang.org/std/fmt/trait.Display.html
+[from-already-escaped]: https://docs.rs/maud/*/maud/struct.Html.html#method.from_already_escaped
 
 ## Toggles: `[foo]`
 

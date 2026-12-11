@@ -17,18 +17,6 @@ Here are some reasons why I chose this name:
 [poem]: https://en.wikipedia.org/wiki/Maud_and_other_poems
 ["HTML5 Rocks"]: https://techcrunch.com/2010/06/22/html5rocks-google/
 
-## Why does `html!` always allocate a `String`? Wouldn't it be more efficient if it wrote to a handle directly?
-
-Good question! In fact, Maud did work this way in the past.
-
-But it's hard to support buffer reuse in an ergonomic way.
-The approaches I tried either involved too much boilerplate, or caused mysterious lifetime issues, or both.
-Moreover, Maud's allocation pattern—with small, short-lived buffers—follow the fast path in modern allocators.
-These reasons are why I changed `html!` to return a `String` in version 0.11.
-
-That said, Rust has changed a lot since then, and some of those old assumptions might no longer hold today.
-So this decision could be revisited prior to the 1.0 release.
-
 ## Why is Maud written as a procedural macro? Can't it use `macro_rules!` instead?
 
 This is certainly possible, and indeed the [Horrorshow] library works this way.

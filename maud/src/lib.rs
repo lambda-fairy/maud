@@ -343,7 +343,6 @@ mod rocket_support {
     extern crate std;
 
     use crate::Html;
-    use alloc::string::String;
     use rocket::{
         http::ContentType,
         request::Request,
@@ -353,9 +352,10 @@ mod rocket_support {
 
     impl Responder<'_, 'static> for Html {
         fn respond_to(self, _: &Request) -> rocket::response::Result<'static> {
+            let body = self.into_string();
             Response::build()
                 .header(ContentType::HTML)
-                .sized_body(self.0.len(), Cursor::new(self.0))
+                .sized_body(body.len(), Cursor::new(body))
                 .ok()
         }
     }
@@ -381,14 +381,20 @@ mod actix_support {
         type Error = <String as MessageBody>::Error;
 
         fn size(&self) -> BodySize {
-            self.0.size()
+            BodySize::Sized(self.inner.len() as u64)
         }
 
         fn poll_next(
-            mut self: Pin<&mut Self>,
-            cx: &mut Context<'_>,
+            self: Pin<&mut Self>,
+            _: &mut Context<'_>,
         ) -> Poll<Option<Result<Bytes, Self::Error>>> {
-            Pin::new(&mut self.0).poll_next(cx)
+            let this = self.get_mut();
+            if this.inner.is_empty() {
+                return Poll::Ready(None);
+            }
+
+            let body = core::mem::replace(&mut this.inner, alloc::borrow::Cow::Borrowed(""));
+            Poll::Ready(Some(Ok(Bytes::from(body.into_owned()))))
         }
     }
 
@@ -398,7 +404,7 @@ mod actix_support {
         fn respond_to(self, _req: &HttpRequest) -> HttpResponse<Self::Body> {
             HttpResponse::Ok()
                 .content_type(header::ContentType::html())
-                .message_body(self.0)
+                .message_body(self.into_string())
                 .unwrap()
         }
     }
@@ -407,7 +413,6 @@ mod actix_support {
 #[cfg(feature = "poem")]
 mod poem_support {
     use crate::Html;
-    use alloc::string::String;
     use poem::{IntoResponse, Response};
 
     impl IntoResponse for Html {
@@ -420,7 +425,6 @@ mod poem_support {
 #[cfg(feature = "axum")]
 mod axum_support {
     use crate::Html;
-    use alloc::string::String;
     use axum_core::response::{IntoResponse, Response};
     use http::{HeaderValue, header};
 
@@ -430,7 +434,7 @@ mod axum_support {
                 header::CONTENT_TYPE,
                 HeaderValue::from_static("text/html; charset=utf-8"),
             )];
-            (headers, self.0).into_response()
+            (headers, self.into_string()).into_response()
         }
     }
 }
@@ -438,10 +442,9 @@ mod axum_support {
 #[cfg(feature = "warp")]
 mod warp_support {
     use crate::Html;
-    use alloc::string::String;
     use warp::reply::{self, Reply, Response};
 
-    impl Reply for Html<String> {
+    impl Reply for Html {
         fn into_response(self) -> Response {
             reply::html(self.into_string()).into_response()
         }
@@ -451,7 +454,6 @@ mod warp_support {
 #[cfg(feature = "submillisecond")]
 mod submillisecond_support {
     use crate::Html;
-    use alloc::string::String;
     use submillisecond::{
         http::{HeaderMap, HeaderValue, header},
         response::{IntoResponse, Response},
@@ -464,7 +466,7 @@ mod submillisecond_support {
                 header::CONTENT_TYPE,
                 HeaderValue::from_static("text/html; charset=utf-8"),
             );
-            (headers, self.0).into_response()
+            (headers, self.into_string()).into_response()
         }
     }
 }
@@ -472,7 +474,6 @@ mod submillisecond_support {
 #[cfg(feature = "salvo")]
 mod salvo_support {
     use crate::Html;
-    use alloc::string::String;
     use http::{HeaderValue, header::CONTENT_TYPE};
     use salvo_core::{http::Response, writing::Scribe};
 

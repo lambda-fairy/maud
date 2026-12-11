@@ -1,10 +1,9 @@
-# The `Render` trait
+# The `ToHtml` trait
 
-For most types, Maud will use the [`std::fmt::Display`][Display] trait to convert [`(spliced)`](splices-toggles.md) values to HTML.
-(The result will be escaped automatically.)
-If you'd like to override this behavior for your own type, then you can implement the [`Render`][Render] trait instead.
+For most types, Maud uses [`std::fmt::Display`][Display] to convert [`(spliced)`](splices-toggles.md) values to HTML, escaping the result automatically.
+To customize how a type is rendered, implement [`ToHtml`][ToHtml].
 
-Below are some examples of implementing `Render`.
+Below are some examples of implementing `ToHtml`.
 Feel free to use these snippets in your own project!
 
 ## Example: a shorthand for including CSS stylesheets
@@ -13,16 +12,16 @@ When writing a web page, it can be annoying to write `link rel="stylesheet"` ove
 This example provides a shorthand for linking to CSS stylesheets.
 
 ```rust
-use maud::{html, Markup, Render};
+use maud::{Context, ToHtml, html};
 
 /// Links to a CSS stylesheet at the given path.
 struct Css(&'static str);
 
-impl Render for Css {
-    fn render(&self) -> Markup {
+impl ToHtml for Css {
+    fn append_html_to(&self, context: &mut Context) {
         html! {
             link rel="stylesheet" type="text/css" href=(self.0);
-        }
+        }.append_html_to(context);
     }
 }
 ```
@@ -33,21 +32,19 @@ When debugging an application, it can be useful to see its internal state.
 But these internal data types often don't implement `Display`.
 This wrapper lets us use the [`Debug`][Debug] trait instead.
 
-To avoid extra allocation, we override the `.render_to()` method instead of `.render()`.
-This doesn't do any escaping by default, so we wrap the output in an `Escaper` as well.
+`Context` escapes text written to it, so formatting directly into it is safe.
 
 ```rust
-use maud::{Escaper, html, Render};
+use maud::{Context, ToHtml};
 use std::fmt;
 use std::fmt::Write as _;
 
 /// Renders the given value using its `Debug` implementation.
 struct Debug<T: fmt::Debug>(T);
 
-impl<T: fmt::Debug> Render for Debug<T> {
-    fn render_to(&self, output: &mut String) {
-        let mut escaper = Escaper::new(output);
-        write!(escaper, "{:?}", self.0).unwrap();
+impl<T: fmt::Debug> ToHtml for Debug<T> {
+    fn append_html_to(&self, context: &mut Context) {
+        write!(context, "{:?}", self.0).unwrap();
     }
 }
 ```
@@ -60,27 +57,28 @@ We also use the [`ammonia`][ammonia] library, which sanitizes the resulting mark
 
 ```rust
 use ammonia;
-use maud::{Markup, PreEscaped, Render};
+use maud::{Context, Html, ToHtml};
 use pulldown_cmark::{Parser, html};
 
 /// Renders a block of Markdown using `pulldown-cmark`.
 struct Markdown<T>(T);
 
-impl<T: AsRef<str>> Render for Markdown<T> {
-    fn render(&self) -> Markup {
+impl<T: AsRef<str>> ToHtml for Markdown<T> {
+    fn append_html_to(&self, context: &mut Context) {
         // Generate raw HTML
         let mut unsafe_html = String::new();
         let parser = Parser::new(self.0.as_ref());
         html::push_html(&mut unsafe_html, parser);
         // Sanitize it with ammonia
         let safe_html = ammonia::clean(&unsafe_html);
-        PreEscaped(safe_html)
+        // XSS-SAFETY: ammonia sanitizes the generated HTML.
+        Html::from_already_escaped(safe_html).append_html_to(context);
     }
 }
 ```
 
 [Debug]: https://doc.rust-lang.org/std/fmt/trait.Debug.html
 [Display]: https://doc.rust-lang.org/std/fmt/trait.Display.html
-[Render]: https://docs.rs/maud/*/maud/trait.Render.html
+[ToHtml]: https://docs.rs/maud/*/maud/trait.ToHtml.html
 [pulldown-cmark]: https://docs.rs/pulldown-cmark/0.0.8/pulldown_cmark/index.html
 [ammonia]: https://github.com/notriddle/ammonia
