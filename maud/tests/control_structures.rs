@@ -1,6 +1,6 @@
 use std::cell::RefCell;
 
-use maud::{ToHtml, html};
+use maud::html;
 
 #[test]
 fn if_expr() {
@@ -16,7 +16,7 @@ fn if_expr() {
                 "oh noes"
             }
         };
-        assert_eq!(result.to_html().into_string(), name);
+        assert_eq!(result.render().into_string(), name);
     }
 }
 
@@ -31,7 +31,7 @@ fn if_expr_in_class() {
                 "Chocolate milk"
             }
         };
-        assert_eq!(result.to_html().into_string(), expected);
+        assert_eq!(result.render().into_string(), expected);
     }
 }
 
@@ -45,7 +45,7 @@ fn if_let() {
                 "oh noes"
             }
         };
-        assert_eq!(result.to_html().into_string(), output);
+        assert_eq!(result.render().into_string(), output);
     }
 }
 
@@ -60,7 +60,7 @@ fn while_expr() {
         }
     };
     assert_eq!(
-        result.to_html().into_string(),
+        result.render().into_string(),
         "<ul><li>0</li><li>1</li><li>2</li></ul>"
     );
 }
@@ -79,7 +79,7 @@ fn while_let_expr() {
     };
 
     assert_eq!(
-        result.to_html().into_string(),
+        result.render().into_string(),
         "<ul><li>0</li><li>1</li><li>2</li></ul>"
     );
 }
@@ -95,7 +95,7 @@ fn for_expr() {
         }
     };
     assert_eq!(
-        result.to_html().into_string(),
+        result.render().into_string(),
         concat!(
             "<ul>",
             "<li>Apple Bloom</li>",
@@ -119,7 +119,7 @@ fn match_expr() {
                 },
             }
         };
-        assert_eq!(result.to_html().into_string(), output);
+        assert_eq!(result.render().into_string(), output);
     }
 }
 
@@ -132,7 +132,7 @@ fn match_expr_without_delims() {
                 None => span { "oh noes" },
             }
         };
-        assert_eq!(result.to_html().into_string(), output);
+        assert_eq!(result.render().into_string(), output);
     }
 }
 
@@ -145,7 +145,7 @@ fn match_no_trailing_comma() {
                 None => span { "oh noes" }
             }
         };
-        assert_eq!(result.to_html().into_string(), output);
+        assert_eq!(result.render().into_string(), output);
     }
 }
 
@@ -159,7 +159,7 @@ fn match_expr_with_guards() {
                 None => "none",
             }
         };
-        assert_eq!(result.to_html().into_string(), output);
+        assert_eq!(result.render().into_string(), output);
     }
 }
 
@@ -177,7 +177,7 @@ fn match_in_attribute() {
                 _ => "many",
             } { (input) }
         };
-        assert_eq!(result.to_html().into_string(), output);
+        assert_eq!(result.render().into_string(), output);
     }
 }
 
@@ -187,7 +187,7 @@ fn let_expr() {
         @let x = 42;
         "I have " (x) " cupcakes!"
     };
-    assert_eq!(result.to_html().into_string(), "I have 42 cupcakes!");
+    assert_eq!(result.render().into_string(), "I have 42 cupcakes!");
 }
 
 #[test]
@@ -201,7 +201,7 @@ fn let_lexical_scope() {
         "but I only had " (x) "."
     };
     assert_eq!(
-        result.to_html().into_string(),
+        result.render().into_string(),
         concat!("Twilight thought I had 99 cupcakes, ", "but I only had 42.")
     );
 }
@@ -212,5 +212,5 @@ fn let_type_ascription() {
         @let mut x: Box<dyn Iterator<Item=u32>> = Box::new(vec![42].into_iter());
         "I have " (x.next().unwrap()) " cupcakes!"
     };
-    assert_eq!(result.to_html().into_string(), "I have 42 cupcakes!");
+    assert_eq!(result.render().into_string(), "I have 42 cupcakes!");
 }

@@ -1,6 +1,6 @@
 #![feature(test)]
 
-use maud::{ToHtml, html};
+use maud::html;
 
 extern crate test;
 
@@ -50,6 +50,6 @@ fn render_template(b: &mut test::Bencher) {
                 }
             }
         }
-        .to_html()
+        .render()
     });
 }

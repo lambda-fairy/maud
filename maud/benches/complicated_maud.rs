@@ -70,7 +70,7 @@ fn layout<S: AsRef<str>>(title: S, inner: impl ToHtml) -> Html {
             }
         }
     }
-    .to_html()
+    .render()
 }
 
 #[bench]

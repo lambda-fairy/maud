@@ -24,28 +24,25 @@ extern crate std;
 #[cfg(feature = "json")]
 pub mod json;
 
+/// A template that can be rendered to HTML.
+#[must_use = "`html!` does nothing until it is rendered"]
+pub trait Template: ToHtml {
+    /// Renders the template to HTML.
+    fn render(&self) -> Html;
+}
+
 /// Represents the context for rendering an HTML template.
 ///
 /// This wraps a `String` buffer and ensures that data written to it is HTML
 /// escaped.
 ///
 /// There's no public constructor for `Context`. Instead, use the `html!` macro
-/// and call [`ToHtml::to_html`] to render the result.
+/// and call [`Template::render`] to render the result.
 pub struct Context {
     buffer: String,
 }
 
 impl Context {
-    /// Runs a closure with a new `Context`, returning the rendered HTML.
-    fn with(action: impl FnOnce(&mut Context)) -> Html {
-        let mut context = Context {
-            buffer: String::new(),
-        };
-        action(&mut context);
-        // XSS-SAFETY: `Context` ensures that all data written to it is escaped for HTML.
-        Html::from_already_escaped(context.buffer)
-    }
-
     // Runs a closure with a new `Context` with a preallocated buffer, returning the rendered HTML.
     fn with_capacity(capacity: usize, action: impl FnOnce(&mut Context)) -> Html {
         let mut context = Context {
@@ -116,11 +113,6 @@ impl fmt::Write for Context {
 pub trait ToHtml {
     /// Appends a representation of `self` to the given buffer.
     fn append_html_to(&self, context: &mut Context);
-
-    /// Renders `self` to HTML.
-    fn to_html(&self) -> Html {
-        Context::with(|context| self.append_html_to(context))
-    }
 }
 
 impl ToHtml for str {
@@ -222,7 +214,7 @@ impl_to_html_with_itoa! {
 ///     (maud::display(ip_address))
 /// };
 ///
-/// assert_eq!(html.to_html().into_string(), "My IP address is: 127.0.0.1");
+/// assert_eq!(html.render().into_string(), "My IP address is: 127.0.0.1");
 /// ```
 pub fn display(value: impl Display) -> impl ToHtml {
     struct DisplayWrapper<T>(T);
@@ -490,22 +482,34 @@ mod salvo_support {
 
 #[doc(hidden)]
 pub mod macro_private {
-    use crate::{Context, Html, ToHtml, display};
+    use crate::{Context, Html, Template, ToHtml, display};
     use core::fmt::Display;
 
-    #[must_use = "`html!` does nothing until it is rendered"]
-    pub struct ClosureWrapper<F> {
+    pub struct SomeTemplate<F> {
         pub size_hint: usize,
         pub closure: F,
     }
 
-    impl<F: Fn(&mut Context)> ToHtml for ClosureWrapper<F> {
+    impl<F: Fn(&mut Context)> ToHtml for SomeTemplate<F> {
         fn append_html_to(&self, context: &mut Context) {
             (self.closure)(context);
         }
+    }
 
-        fn to_html(&self) -> Html {
+    impl<F: Fn(&mut Context)> Template for SomeTemplate<F> {
+        fn render(&self) -> Html {
             Context::with_capacity(self.size_hint, |context| (self.closure)(context))
+        }
+    }
+
+    impl<F: Fn(&mut Context)> SomeTemplate<F> {
+        pub fn new(size_hint: usize, closure: F) -> SomeTemplate<F> {
+            Self { size_hint, closure }
+        }
+
+        // Re-declare as inherent method so that it can be called without importing `Template`.
+        pub fn render(&self) -> Html {
+            <Self as Template>::render(self)
         }
     }
 

@@ -37,7 +37,7 @@ async fn index() -> AwResult<Html> {
                 h1 { "Hello World!" }
             }
         }
-    }.to_html())
+    }.render())
 }
 
 #[actix_web::main]
@@ -71,7 +71,7 @@ fn hello(name: &str) -> Html {
     html! {
         h1 { "Hello, " (name) "!" }
         p { "Nice to meet you!" }
-    }.to_html()
+    }.render()
 }
 
 #[rocket::launch]
@@ -96,7 +96,7 @@ fn main() {
                 Response::html(html! {
                     h1 { "Hello, " (name) "!" }
                     p { "Nice to meet you!" }
-                }.to_html().into_string())
+                }.render().into_string())
             },
             _ => Response::empty_404()
         )
@@ -125,7 +125,7 @@ use axum::{Router, routing::get};
 async fn hello_world() -> Html {
     html! {
         h1 { "Hello, World!" }
-    }.to_html()
+    }.render()
 }
 
 #[tokio::main]
@@ -159,7 +159,7 @@ use warp::Filter;
 
 #[tokio::main]
 async fn main() {
-    let hello = warp::any().map(|| html! { h1 { "Hello, world!" } }.to_html());
+    let hello = warp::any().map(|| html! { h1 { "Hello, world!" } }.render());
     warp::serve(hello).run(([127, 0, 0, 1], 8000)).await;
 }
 ```
@@ -193,7 +193,7 @@ fn main() -> Result<()> {
 fn helloworld() -> Html {
     html! {
         h1 { "Hello, World!" }
-    }.to_html()
+    }.render()
 }
 ```
 
@@ -218,7 +218,7 @@ use poem::{get, handler, listener::TcpListener, Route, Server};
 fn hello_world() -> Html {
     html! {
         h1 { "Hello, World!" }
-    }.to_html()
+    }.render()
 }
 
 #[tokio::main]
@@ -252,7 +252,7 @@ use salvo::prelude::*;
 async fn hello_world(res: &mut Response) {
     res.render(html! {
         h1 { "Hello, World!" }
-    }.to_html());
+    }.render());
 }
 
 #[tokio::main]
