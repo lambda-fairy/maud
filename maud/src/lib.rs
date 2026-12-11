@@ -14,6 +14,26 @@ extern crate alloc;
 use alloc::{borrow::Cow, boxed::Box, string::String};
 use core::fmt::{self, Arguments, Display, Write};
 
+/// Creates an HTML template using Maud syntax.
+///
+/// The resulting value implements [`Template`], which can be rendered to HTML
+/// using [`Template::render`].
+///
+/// See the [book] for a general guide on using this macro.
+///
+/// [book]: https://maud.lambda.xyz/
+///
+/// # Example
+///
+/// ```
+/// use maud::html;
+///
+/// let name = "Lyra";
+/// let template = html! {
+///     p { "Hi, " (name) "!" }
+/// };
+/// assert_eq!(template.render().into_string(), "<p>Hi, Lyra!</p>");
+/// ```
 pub use maud_macros::html;
 
 mod escape;
@@ -36,7 +56,7 @@ pub trait Template: ToHtml {
 /// This wraps a `String` buffer and ensures that data written to it is HTML
 /// escaped.
 ///
-/// There's no public constructor for `Context`. Instead, use the `html!` macro
+/// There's no public constructor for `Context`. Instead, use the [`html!`] macro
 /// and call [`Template::render`] to render the result.
 pub struct Context {
     buffer: String,
@@ -67,7 +87,7 @@ impl Context {
 
     /// Appends a string to the `Context` without escaping it.
     ///
-    /// It is recommended to add an `// XSS-SAFETY:` comment that explains why
+    /// It's recommended to add an `// XSS-SAFETY:` comment that explains why
     /// the string is safe to insert without escaping.
     ///
     /// # Example
@@ -104,14 +124,14 @@ impl fmt::Write for Context {
 ///
 /// impl ToHtml for Stylesheet {
 ///     fn append_html_to(&self, context: &mut Context) {
-///         html! {
+///         context.push(html! {
 ///             link rel="stylesheet" type="text/css" href=(self.0);
-///         }.append_html_to(context);
+///         });
 ///     }
 /// }
 /// ```
 pub trait ToHtml {
-    /// Appends a representation of `self` to the given buffer.
+    /// Appends an HTML representation of `self` to the given buffer.
     fn append_html_to(&self, context: &mut Context);
 }
 
@@ -249,7 +269,7 @@ impl Html {
     /// Creates a new `Html` from a constant string that is already escaped.
     ///
     /// (While it's possible to use this function with a non-constant leaked
-    /// string, it is not recommended. Use [`Html::from_already_escaped`]
+    /// string, it's not recommended. Use [`Html::from_already_escaped`]
     /// instead.)
     ///
     /// # Example
@@ -266,7 +286,7 @@ impl Html {
 
     /// Creates a new `Html` from a string that is already escaped.
     ///
-    /// It is recommended to add an `// XSS-SAFETY:` comment that explains why
+    /// It's recommended to add an `// XSS-SAFETY:` comment that explains why
     /// the string is safe to insert without escaping.
     ///
     /// # Example
