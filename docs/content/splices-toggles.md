@@ -23,21 +23,21 @@ Arbitrary Rust code can be included in a splice by using a [block].
 This can be helpful for complex expressions that would be difficult to read otherwise.
 
 ```rust
-# struct Foo;
-# impl Foo { fn time(self) -> Bar { Bar } }
-# struct Bar;
-# impl Bar { fn format(self, _: &str) -> &str { "" } }
-# fn something_convertible_to_foo() -> Option<Foo> { Some(Foo) }
-# fn test() -> Option<()> {
-use maud::{ToHtml, html};
-let f: Foo = something_convertible_to_foo()?;
-let _ = html! {
+# struct Party;
+# impl Party { fn time(&self) -> Time { Time } }
+# struct Time;
+# impl Time { fn format(self, _: &str) -> &str { "" } }
+# fn load_party() -> Party { Party }
+# let _ = maud::
+html! {
     p {
-        (f.time().format("%H%Mh"))
+        ({
+            let party: Party = load_party();
+            party.time().format("%H%Mh")
+        })
     }
-};
-# Some(())
-# }
+}
+# ;
 ```
 
 [block]: https://doc.rust-lang.org/reference.html#block-expressions
