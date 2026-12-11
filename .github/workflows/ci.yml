@@ -26,10 +26,10 @@ jobs:
     # Do *not* use `--all-features` here, as the optional dependencies take a
     # long time to build, and will be tested in the "examples" job anyway
     - name: Run tests
-      run: cargo test --workspace --all-targets
+      run: cargo test --workspace --all-targets --features json
 
     - name: Check Clippy
-      run: cargo clippy --workspace --all-targets -- -D warnings
+      run: cargo clippy --workspace --all-targets --features json -- -D warnings
 
     # Building --all-targets for a no_std environment fails because the tests depend on std
     - name: Try no_std build
