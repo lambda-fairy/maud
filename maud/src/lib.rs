@@ -24,174 +24,185 @@ extern crate std;
 #[cfg(feature = "json")]
 pub mod json;
 
-/// An adapter that escapes HTML special characters.
+/// Represents the context for rendering an HTML template.
 ///
-/// The following characters are escaped:
+/// This wraps a `String` buffer and ensures that data written to it is HTML
+/// escaped.
 ///
-/// * `&` is escaped as `&amp;`
-/// * `<` is escaped as `&lt;`
-/// * `>` is escaped as `&gt;`
-/// * `"` is escaped as `&quot;`
-///
-/// All other characters are passed through unchanged.
-///
-/// **Note:** In versions prior to 0.13, the single quote (`'`) was
-/// escaped as well.
-///
-/// # Example
-///
-/// ```rust
-/// use maud::Escaper;
-/// use std::fmt::Write;
-/// let mut s = String::new();
-/// write!(Escaper::new(&mut s), "<script>launchMissiles()</script>").unwrap();
-/// assert_eq!(s, "&lt;script&gt;launchMissiles()&lt;/script&gt;");
-/// ```
-pub struct Escaper<'a>(&'a mut String);
+/// There's no public constructor for `Context`. Instead, use the `html!` macro
+/// and call [`ToHtml::to_html`] to render the result.
+pub struct Context {
+    buffer: String,
+}
 
-impl<'a> Escaper<'a> {
-    /// Creates an `Escaper` from a `String`.
-    pub fn new(buffer: &'a mut String) -> Escaper<'a> {
-        Escaper(buffer)
+impl Context {
+    /// Runs a closure with a new `Context`, returning the rendered HTML.
+    fn with(action: impl FnOnce(&mut Context)) -> Html {
+        let mut context = Context {
+            buffer: String::new(),
+        };
+        action(&mut context);
+        // XSS-SAFETY: `Context` ensures that all data written to it is escaped for HTML.
+        Html::from_already_escaped(context.buffer)
+    }
+
+    // Runs a closure with a new `Context` with a preallocated buffer, returning the rendered HTML.
+    fn with_capacity(capacity: usize, action: impl FnOnce(&mut Context)) -> Html {
+        let mut context = Context {
+            buffer: String::with_capacity(capacity),
+        };
+        action(&mut context);
+        // XSS-SAFETY: `Context` ensures that all data written to it is escaped for HTML.
+        Html::from_already_escaped(context.buffer)
+    }
+
+    /// Appends a value to the `Context`, escaping it for HTML.
+    pub fn push(&mut self, value: impl ToHtml) {
+        value.append_html_to(self);
+    }
+
+    /// Appends a string to the `Context`, escaping it for HTML.
+    ///
+    /// This is private as users can call [`Context::push`] instead.
+    fn push_text(&mut self, s: &str) {
+        escape::escape_to_string(s, &mut self.buffer);
+    }
+
+    /// Appends a string to the `Context` without escaping it.
+    ///
+    /// It is recommended to add an `// XSS-SAFETY:` comment that explains why
+    /// the string is safe to insert without escaping.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use maud::Context;
+    ///
+    /// fn hello(context: &mut Context) {
+    ///     // XSS-SAFETY: This string is hardcoded and does not contain any user input.
+    ///     context.push_already_escaped("<p>Hello, Pinkie Pie.</p>");
+    /// }
+    /// ```
+    pub fn push_already_escaped(&mut self, s: &str) {
+        self.buffer.push_str(s);
     }
 }
 
-impl fmt::Write for Escaper<'_> {
+impl fmt::Write for Context {
     fn write_str(&mut self, s: &str) -> fmt::Result {
-        escape::escape_to_string(s, self.0);
+        self.push_text(s);
         Ok(())
     }
 }
 
-/// Represents a type that can be rendered as HTML.
-///
-/// To implement this for your own type, override either the `.render()`
-/// or `.render_to()` methods; since each is defined in terms of the
-/// other, you only need to implement one of them. See the example below.
-///
-/// # Minimal implementation
-///
-/// An implementation of this trait must override at least one of
-/// `.render()` or `.render_to()`. Since the default definitions of
-/// these methods call each other, not doing this will result in
-/// infinite recursion.
+/// Represents a type that can be rendered to HTML.
 ///
 /// # Example
 ///
 /// ```rust
-/// use maud::{html, Markup, Render};
+/// use maud::{Context, ToHtml, html};
 ///
 /// /// Provides a shorthand for linking to a CSS stylesheet.
 /// pub struct Stylesheet(&'static str);
 ///
-/// impl Render for Stylesheet {
-///     fn render(&self) -> Markup {
+/// impl ToHtml for Stylesheet {
+///     fn append_html_to(&self, context: &mut Context) {
 ///         html! {
 ///             link rel="stylesheet" type="text/css" href=(self.0);
-///         }
+///         }.append_html_to(context);
 ///     }
 /// }
 /// ```
-pub trait Render {
-    /// Renders `self` as a block of `Markup`.
-    fn render(&self) -> Markup {
-        let mut buffer = String::new();
-        self.render_to(&mut buffer);
-        PreEscaped(buffer)
-    }
-
+pub trait ToHtml {
     /// Appends a representation of `self` to the given buffer.
-    ///
-    /// Its default implementation just calls `.render()`, but you may
-    /// override it with something more efficient.
-    ///
-    /// Note that no further escaping is performed on data written to
-    /// the buffer. If you override this method, you must make sure that
-    /// any data written is properly escaped, whether by hand or using
-    /// the [`Escaper`](struct.Escaper.html) wrapper struct.
-    fn render_to(&self, buffer: &mut String) {
-        buffer.push_str(&self.render().into_string());
+    fn append_html_to(&self, context: &mut Context);
+
+    /// Renders `self` to HTML.
+    fn to_html(&self) -> Html {
+        Context::with(|context| self.append_html_to(context))
     }
 }
 
-impl Render for str {
-    fn render_to(&self, w: &mut String) {
-        escape::escape_to_string(self, w);
+impl ToHtml for str {
+    fn append_html_to(&self, context: &mut Context) {
+        context.push_text(self);
     }
 }
 
-impl Render for String {
-    fn render_to(&self, w: &mut String) {
-        str::render_to(self, w);
+impl ToHtml for String {
+    fn append_html_to(&self, context: &mut Context) {
+        context.push_text(self);
     }
 }
 
-impl Render for Cow<'_, str> {
-    fn render_to(&self, w: &mut String) {
-        str::render_to(self, w);
+impl ToHtml for Cow<'_, str> {
+    fn append_html_to(&self, context: &mut Context) {
+        context.push_text(self);
     }
 }
 
-impl Render for Arguments<'_> {
-    fn render_to(&self, w: &mut String) {
-        let _ = Escaper::new(w).write_fmt(*self);
+impl ToHtml for Arguments<'_> {
+    fn append_html_to(&self, context: &mut Context) {
+        let _ = context.write_fmt(*self);
     }
 }
 
-impl<T: Render + ?Sized> Render for &T {
-    fn render_to(&self, w: &mut String) {
-        T::render_to(self, w);
+impl<T: ToHtml + ?Sized> ToHtml for &T {
+    fn append_html_to(&self, context: &mut Context) {
+        T::append_html_to(self, context);
     }
 }
 
-impl<T: Render + ?Sized> Render for &mut T {
-    fn render_to(&self, w: &mut String) {
-        T::render_to(self, w);
+impl<T: ToHtml + ?Sized> ToHtml for &mut T {
+    fn append_html_to(&self, context: &mut Context) {
+        T::append_html_to(self, context);
     }
 }
 
-impl<T: Render + ?Sized> Render for Box<T> {
-    fn render_to(&self, w: &mut String) {
-        T::render_to(self, w);
+impl<T: ToHtml + ?Sized> ToHtml for Box<T> {
+    fn append_html_to(&self, context: &mut Context) {
+        T::append_html_to(self, context);
     }
 }
 
 #[cfg(target_has_atomic = "ptr")]
-impl<T: Render + ?Sized> Render for alloc::sync::Arc<T> {
-    fn render_to(&self, w: &mut String) {
-        T::render_to(self, w);
+impl<T: ToHtml + ?Sized> ToHtml for alloc::sync::Arc<T> {
+    fn append_html_to(&self, context: &mut Context) {
+        T::append_html_to(self, context);
     }
 }
 
-macro_rules! impl_render_with_display {
+macro_rules! impl_to_html_with_display {
     ($($ty:ty)*) => {
         $(
-            impl Render for $ty {
-                fn render_to(&self, w: &mut String) {
-                    format_args!("{self}").render_to(w);
+            impl ToHtml for $ty {
+                fn append_html_to(&self, context: &mut Context) {
+                    format_args!("{self}").append_html_to(context);
                 }
             }
         )*
     };
 }
 
-impl_render_with_display! {
+impl_to_html_with_display! {
     char f32 f64
 }
 
-macro_rules! impl_render_with_itoa {
+macro_rules! impl_to_html_with_itoa {
     ($($ty:ty)*) => {
         $(
-            impl Render for $ty {
-                fn render_to(&self, w: &mut String) {
-                    w.push_str(itoa::Buffer::new().format(*self));
+            impl ToHtml for $ty {
+                fn append_html_to(&self, context: &mut Context) {
+                    // XSS-SAFETY: `itoa` is guaranteed to produce ASCII digits
+                    // and hyphens which do not need escaping.
+                    context.push_already_escaped(itoa::Buffer::new().format(*self));
                 }
             }
         )*
     };
 }
 
-impl_render_with_itoa! {
+impl_to_html_with_itoa! {
     i8 i16 i32 i64 i128 isize
     u8 u16 u32 u64 u128 usize
 }
@@ -201,61 +212,105 @@ impl_render_with_itoa! {
 /// # Example
 ///
 /// ```rust
-/// use maud::html;
+/// use maud::{ToHtml, html};
 /// use std::net::Ipv4Addr;
 ///
 /// let ip_address = Ipv4Addr::new(127, 0, 0, 1);
 ///
-/// let markup = html! {
+/// let html = html! {
 ///     "My IP address is: "
 ///     (maud::display(ip_address))
 /// };
 ///
-/// assert_eq!(markup.into_string(), "My IP address is: 127.0.0.1");
+/// assert_eq!(html.to_html().into_string(), "My IP address is: 127.0.0.1");
 /// ```
-pub fn display(value: impl Display) -> impl Render {
+pub fn display(value: impl Display) -> impl ToHtml {
     struct DisplayWrapper<T>(T);
 
-    impl<T: Display> Render for DisplayWrapper<T> {
-        fn render_to(&self, w: &mut String) {
-            format_args!("{0}", self.0).render_to(w);
+    impl<T: Display> ToHtml for DisplayWrapper<T> {
+        fn append_html_to(&self, context: &mut Context) {
+            format_args!("{0}", self.0).append_html_to(context);
         }
     }
 
     DisplayWrapper(value)
 }
 
-/// A wrapper that renders the inner value without escaping.
-#[derive(Debug, Clone, Copy)]
-pub struct PreEscaped<T>(pub T);
+/// A block of rendered HTML.
+#[derive(Debug, Clone)]
+pub struct Html {
+    inner: Cow<'static, str>,
+}
 
-impl<T: AsRef<str>> Render for PreEscaped<T> {
-    fn render_to(&self, w: &mut String) {
-        w.push_str(self.0.as_ref());
+impl ToHtml for Html {
+    fn append_html_to(&self, context: &mut Context) {
+        // XSS-SAFETY: `Html` already contains valid HTML.
+        context.push_already_escaped(self.inner.as_ref());
     }
 }
 
-/// A block of markup is a string that does not need to be escaped.
-///
-/// The `html!` macro expands to an expression of this type.
-pub type Markup = PreEscaped<String>;
+/// Legacy alias for [`Html`].
+#[deprecated(note = "Use `Html` instead")]
+pub type Markup = Html;
 
-impl<T: Into<String>> PreEscaped<T> {
+impl Html {
+    /// Creates a new `Html` from a constant string that is already escaped.
+    ///
+    /// (While it's possible to use this function with a non-constant leaked
+    /// string, it is not recommended. Use [`Html::from_already_escaped`]
+    /// instead.)
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use maud::Html;
+    /// let html = Html::from_already_escaped_const("<script>myAnalytics();</script>");
+    /// ```
+    pub const fn from_already_escaped_const(s: &'static str) -> Self {
+        Html {
+            inner: Cow::Borrowed(s),
+        }
+    }
+
+    /// Creates a new `Html` from a string that is already escaped.
+    ///
+    /// It is recommended to add an `// XSS-SAFETY:` comment that explains why
+    /// the string is safe to insert without escaping.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use maud::Html;
+    ///
+    /// fn render_markdown(s: &str) -> String { s.into() }
+    ///
+    /// let admin_blog_post = "# Hello, world!";
+    /// // XSS-SAFETY: The Markdown is written by a trusted admin and is not user input.
+    /// let html = Html::from_already_escaped(render_markdown(admin_blog_post));
+    /// ```
+    pub fn from_already_escaped(s: String) -> Self {
+        Html {
+            inner: Cow::Owned(s),
+        }
+    }
+
     /// Converts the inner value to a string.
     pub fn into_string(self) -> String {
-        self.0.into()
+        self.inner.into()
     }
 }
 
-impl<T: Into<String>> From<PreEscaped<T>> for String {
-    fn from(value: PreEscaped<T>) -> String {
+impl From<Html> for String {
+    fn from(value: Html) -> String {
         value.into_string()
     }
 }
 
-impl<T: Default> Default for PreEscaped<T> {
+impl Default for Html {
     fn default() -> Self {
-        Self(Default::default())
+        Self {
+            inner: Cow::Borrowed(""),
+        }
     }
 }
 
@@ -281,13 +336,13 @@ impl<T: Default> Default for PreEscaped<T> {
 ///     }
 /// };
 /// ```
-pub const DOCTYPE: PreEscaped<&'static str> = PreEscaped("<!DOCTYPE html>");
+pub const DOCTYPE: Html = Html::from_already_escaped_const("<!DOCTYPE html>");
 
 #[cfg(feature = "rocket")]
 mod rocket_support {
     extern crate std;
 
-    use crate::PreEscaped;
+    use crate::Html;
     use alloc::string::String;
     use rocket::{
         http::ContentType,
@@ -296,7 +351,7 @@ mod rocket_support {
     };
     use std::io::Cursor;
 
-    impl Responder<'_, 'static> for PreEscaped<String> {
+    impl Responder<'_, 'static> for Html {
         fn respond_to(self, _: &Request) -> rocket::response::Result<'static> {
             Response::build()
                 .header(ContentType::HTML)
@@ -313,7 +368,7 @@ mod actix_support {
         task::{Context, Poll},
     };
 
-    use crate::PreEscaped;
+    use crate::Html;
     use actix_web_dep::{
         HttpRequest, HttpResponse, Responder,
         body::{BodySize, MessageBody},
@@ -322,7 +377,7 @@ mod actix_support {
     };
     use alloc::string::String;
 
-    impl MessageBody for PreEscaped<String> {
+    impl MessageBody for Html {
         type Error = <String as MessageBody>::Error;
 
         fn size(&self) -> BodySize {
@@ -337,7 +392,7 @@ mod actix_support {
         }
     }
 
-    impl Responder for PreEscaped<String> {
+    impl Responder for Html {
         type Body = String;
 
         fn respond_to(self, _req: &HttpRequest) -> HttpResponse<Self::Body> {
@@ -351,25 +406,25 @@ mod actix_support {
 
 #[cfg(feature = "poem")]
 mod poem_support {
-    use crate::PreEscaped;
+    use crate::Html;
     use alloc::string::String;
-    use poem::{IntoResponse, Response, web::Html};
+    use poem::{IntoResponse, Response};
 
-    impl IntoResponse for PreEscaped<String> {
+    impl IntoResponse for Html {
         fn into_response(self) -> Response {
-            Html(self.into_string()).into_response()
+            poem::web::Html(self.into_string()).into_response()
         }
     }
 }
 
 #[cfg(feature = "axum")]
 mod axum_support {
-    use crate::PreEscaped;
+    use crate::Html;
     use alloc::string::String;
     use axum_core::response::{IntoResponse, Response};
     use http::{HeaderValue, header};
 
-    impl IntoResponse for PreEscaped<String> {
+    impl IntoResponse for Html {
         fn into_response(self) -> Response {
             let headers = [(
                 header::CONTENT_TYPE,
@@ -382,11 +437,11 @@ mod axum_support {
 
 #[cfg(feature = "warp")]
 mod warp_support {
-    use crate::PreEscaped;
+    use crate::Html;
     use alloc::string::String;
     use warp::reply::{self, Reply, Response};
 
-    impl Reply for PreEscaped<String> {
+    impl Reply for Html<String> {
         fn into_response(self) -> Response {
             reply::html(self.into_string()).into_response()
         }
@@ -395,14 +450,14 @@ mod warp_support {
 
 #[cfg(feature = "submillisecond")]
 mod submillisecond_support {
-    use crate::PreEscaped;
+    use crate::Html;
     use alloc::string::String;
     use submillisecond::{
         http::{HeaderMap, HeaderValue, header},
         response::{IntoResponse, Response},
     };
 
-    impl IntoResponse for PreEscaped<String> {
+    impl IntoResponse for Html {
         fn into_response(self) -> Response {
             let mut headers = HeaderMap::new();
             headers.insert(
@@ -416,12 +471,12 @@ mod submillisecond_support {
 
 #[cfg(feature = "salvo")]
 mod salvo_support {
-    use crate::PreEscaped;
+    use crate::Html;
     use alloc::string::String;
     use http::{HeaderValue, header::CONTENT_TYPE};
     use salvo_core::{http::Response, writing::Scribe};
 
-    impl Scribe for PreEscaped<String> {
+    impl Scribe for Html {
         fn render(self, res: &mut Response) {
             let _ = res.headers.insert(
                 CONTENT_TYPE,
@@ -434,51 +489,68 @@ mod salvo_support {
 
 #[doc(hidden)]
 pub mod macro_private {
-    use crate::{Render, display};
-    use alloc::string::String;
+    use crate::{Context, Html, ToHtml, display};
     use core::fmt::Display;
+
+    #[must_use = "`html!` does nothing until it is rendered"]
+    pub struct ClosureWrapper<F> {
+        pub size_hint: usize,
+        pub closure: F,
+    }
+
+    impl<F: Fn(&mut Context)> ToHtml for ClosureWrapper<F> {
+        fn append_html_to(&self, context: &mut Context) {
+            (self.closure)(context);
+        }
+
+        fn to_html(&self) -> Html {
+            Context::with_capacity(self.size_hint, |context| (self.closure)(context))
+        }
+    }
 
     #[doc(hidden)]
     #[macro_export]
     macro_rules! render_to {
         ($x:expr, $buffer:expr) => {{
             use $crate::macro_private::*;
-            match ChooseRenderOrDisplay($x) {
-                x => (&&x).implements_render_or_display().render_to(x.0, $buffer),
+            match ChooseToHtmlOrDisplay($x) {
+                x => (&&x)
+                    .implements_to_html_or_display()
+                    .render_to(x.0, $buffer),
             }
         }};
     }
 
     pub use render_to;
 
-    pub struct ChooseRenderOrDisplay<T>(pub T);
+    pub struct ChooseToHtmlOrDisplay<T>(pub T);
 
     pub struct ViaRenderTag;
     pub struct ViaDisplayTag;
 
     pub trait ViaRender {
-        fn implements_render_or_display(&self) -> ViaRenderTag {
+        fn implements_to_html_or_display(&self) -> ViaRenderTag {
             ViaRenderTag
         }
     }
     pub trait ViaDisplay {
-        fn implements_render_or_display(&self) -> ViaDisplayTag {
+        fn implements_to_html_or_display(&self) -> ViaDisplayTag {
             ViaDisplayTag
         }
     }
 
-    impl<T: Render> ViaRender for &ChooseRenderOrDisplay<T> {}
-    impl<T: Display> ViaDisplay for ChooseRenderOrDisplay<T> {}
+    impl<T: ToHtml> ViaRender for &ChooseToHtmlOrDisplay<T> {}
+    impl<T: Display> ViaDisplay for ChooseToHtmlOrDisplay<T> {}
 
     impl ViaRenderTag {
-        pub fn render_to<T: Render + ?Sized>(self, value: &T, buffer: &mut String) {
-            value.render_to(buffer);
+        pub fn render_to<T: ToHtml + ?Sized>(self, value: &T, context: &mut Context) {
+            value.append_html_to(context);
         }
     }
 
     impl ViaDisplayTag {
-        pub fn render_to<T: Display + ?Sized>(self, value: &T, buffer: &mut String) {
-            display(value).render_to(buffer);
+        pub fn render_to<T: Display + ?Sized>(self, value: &T, context: &mut Context) {
+            display(value).append_html_to(context);
         }
     }
 }

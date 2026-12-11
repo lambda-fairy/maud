@@ -1,6 +1,6 @@
 #![feature(test)]
 
-use maud::html;
+use maud::{ToHtml, html};
 
 extern crate test;
 
@@ -31,6 +31,7 @@ fn render_template(b: &mut test::Bencher) {
             score: 12,
         },
     ]);
+    let teams = &teams;
     b.iter(|| {
         html! {
             html {
@@ -49,5 +50,6 @@ fn render_template(b: &mut test::Bencher) {
                 }
             }
         }
+        .to_html()
     });
 }
