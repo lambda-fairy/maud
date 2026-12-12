@@ -11,15 +11,18 @@ Feel free to use these snippets in your own project!
 When writing a web page, it can be annoying to write `link rel="stylesheet"` over and over again.
 This example provides a shorthand for linking to CSS stylesheets.
 
+Note the use of [`html_lazy!`][html_lazy].
+This avoids an intermediate allocation and writes to the `Context` directly.
+
 ```rust
-use maud::{Context, ToHtml, html};
+use maud::{Context, ToHtml, html_lazy};
 
 /// Links to a CSS stylesheet at the given path.
 struct Css(&'static str);
 
 impl ToHtml for Css {
     fn append_html_to(&self, context: &mut Context) {
-        context.push(html! {
+        context.push(html_lazy! {
             link rel="stylesheet" type="text/css" href=(self.0);
         });
     }
@@ -80,5 +83,6 @@ impl<T: AsRef<str>> ToHtml for Markdown<T> {
 [Debug]: https://doc.rust-lang.org/std/fmt/trait.Debug.html
 [Display]: https://doc.rust-lang.org/std/fmt/trait.Display.html
 [ToHtml]: https://docs.rs/maud/*/maud/trait.ToHtml.html
+[html_lazy]: https://docs.rs/maud/*/maud/macro.html_lazy.html
 [pulldown-cmark]: https://docs.rs/pulldown-cmark/0.0.8/pulldown_cmark/index.html
 [ammonia]: https://github.com/notriddle/ammonia

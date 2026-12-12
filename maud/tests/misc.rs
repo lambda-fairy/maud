@@ -1,4 +1,5 @@
-use maud::{Context, Html, ToHtml, html};
+use maud::{Context, Html, ToHtml, html, html_lazy};
+use std::cell::Cell;
 
 #[test]
 fn issue_21() {
@@ -41,6 +42,16 @@ fn issue_23() {
     let name = "Lyra";
     let result = wrapper!(p { "Hi, " (name) "!" });
     assert_eq!(result.into_string(), "<p>Hi, Lyra!</p>");
+}
+
+#[test]
+fn html_lazy_defers_rendering() {
+    let value = Cell::new("before");
+    let value_ref = &value;
+    let lazy = html_lazy! { (value_ref.get()) };
+
+    value.set("after");
+    assert_eq!(html! { (lazy) }.into_string(), "after");
 }
 
 #[test]
