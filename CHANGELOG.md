@@ -12,6 +12,9 @@
   [#501](https://github.com/lambda-fairy/maud/pull/501)
 - Rewrite API
   [#511](https://github.com/lambda-fairy/maud/pull/511)
+- Actix Web: Remove the `MessageBody` implementation for `Html`
+  [#514](https://github.com/lambda-fairy/maud/pull/514)
+
 
 ## [0.27.0] - 2025-02-02
 

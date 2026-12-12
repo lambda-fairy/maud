@@ -399,34 +399,9 @@ mod rocket_support {
 
 #[cfg(feature = "actix-web")]
 mod actix_support {
-    use core::{
-        pin::Pin,
-        task::{Context, Poll},
-    };
-
     use crate::Html;
-    use actix_web_dep::{
-        HttpRequest, HttpResponse, Responder,
-        body::{BodySize, MessageBody},
-        http::header,
-        web::Bytes,
-    };
+    use actix_web_dep::{HttpRequest, HttpResponse, Responder, http::header};
     use alloc::string::String;
-
-    impl MessageBody for Html {
-        type Error = <String as MessageBody>::Error;
-
-        fn size(&self) -> BodySize {
-            self.inner.size()
-        }
-
-        fn poll_next(
-            self: Pin<&mut Self>,
-            cx: &mut Context<'_>,
-        ) -> Poll<Option<Result<Bytes, Self::Error>>> {
-            Pin::new(&mut self.get_mut().inner).poll_next(cx)
-        }
-    }
 
     impl Responder for Html {
         type Body = String;
