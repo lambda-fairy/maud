@@ -2,7 +2,9 @@
 
 extern crate test;
 
-use maud::{Html, ToHtml, html};
+use std::fmt::Display;
+
+use maud::{Template, html};
 
 #[derive(Debug)]
 struct Entry {
@@ -59,18 +61,17 @@ mod btn {
     }
 }
 
-fn layout<S: AsRef<str>>(title: S, inner: impl ToHtml) -> Html {
+fn layout(title: impl Display, inner: impl Template) -> impl Template {
     html! {
         html {
             head {
-                title { (title.as_ref()) }
+                title { (title) }
             }
             body {
                 (inner)
             }
         }
     }
-    .render()
 }
 
 #[bench]
@@ -98,7 +99,7 @@ fn render_complicated_template(b: &mut test::Bencher) {
     b.iter(|| {
         use crate::btn::{Button, RequestMethod};
         layout(
-            format!("Homepage of {year}"),
+            format_args!("Homepage of {year}"),
             html! {
                 h1 { "Hello there!" }
 
@@ -112,5 +113,6 @@ fn render_complicated_template(b: &mut test::Bencher) {
                 }
             },
         )
+        .render()
     });
 }
