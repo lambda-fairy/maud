@@ -149,6 +149,22 @@ pub trait ToHtml {
         // XSS-SAFETY: `Context` ensures that all data written to it is escaped for HTML.
         Html::from_already_escaped(context.buffer)
     }
+
+    /// Renders `self` to HTML, reusing the storage from the given buffer.
+    ///
+    /// Any existing data in the buffer is discarded; only the capacity is
+    /// preserved. This is useful for reusing a buffer across multiple
+    /// renderings to reduce allocations.
+    ///
+    /// **This is a niche method.** If you don't need the flexibility, use
+    /// [`ToHtml::to_html`] instead.
+    fn to_html_with_buffer(&self, mut buffer: String) -> Html {
+        buffer.clear();
+        let mut context = Context { buffer };
+        self.append_html_to(&mut context);
+        // XSS-SAFETY: `Context` ensures that all data written to it is escaped for HTML.
+        Html::from_already_escaped(context.buffer)
+    }
 }
 
 impl ToHtml for str {
