@@ -37,6 +37,12 @@ jobs:
         rustup target add thumbv6m-none-eabi
         cargo build --release --workspace --lib --bins --examples --target thumbv6m-none-eabi
 
+    # Building --all-targets on stable fails because the benchmarks depend on nightly
+    - name: Run tests (stable)
+      run: |
+        rustup toolchain install stable
+        cargo +stable test --workspace --features json
+
   # Please keep this in sync with `publish-docs.yml`
   documentation:
     name: Documentation

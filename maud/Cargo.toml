@@ -41,6 +41,7 @@ serde = { version = "1", optional = true }
 serde_json = { version = "1", optional = true }
 
 [dev-dependencies]
+rustversion = "1.0"
 serde = { version = "1", features = ["derive"] }
 trybuild = { version = "1.0.33", features = ["diff"] }
 
