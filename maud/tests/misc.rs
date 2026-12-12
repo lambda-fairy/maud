@@ -1,12 +1,4 @@
-use maud::html;
-
-#[test]
-fn issue_13() {
-    let owned = String::from("yay");
-    let _ = html! { (owned) };
-    // Make sure the `html!` call didn't move it
-    let _owned = owned;
-}
+use maud::{Context, Html, ToHtml, html};
 
 #[test]
 fn issue_21() {
@@ -19,7 +11,7 @@ fn issue_21() {
         }};
     }
 
-    assert_eq!(greet!().into_string(), "<p>Hello, Pinkie Pie!</p>");
+    assert_eq!(greet!().render().into_string(), "<p>Hello, Pinkie Pie!</p>");
 }
 
 #[test]
@@ -33,7 +25,7 @@ fn issue_21_2() {
     }
 
     assert_eq!(
-        greet!("Pinkie Pie").into_string(),
+        greet!("Pinkie Pie").render().into_string(),
         "<p>Hello, Pinkie Pie!</p>"
     );
 }
@@ -48,40 +40,20 @@ fn issue_23() {
 
     let name = "Lyra";
     let result = wrapper!(p { "Hi, " (name) "!" });
-    assert_eq!(result.into_string(), "<p>Hi, Lyra!</p>");
-}
-
-#[test]
-fn render_impl() {
-    struct R(&'static str);
-    impl maud::Render for R {
-        fn render_to(&self, w: &mut String) {
-            w.push_str(self.0);
-        }
-    }
-
-    let r = R("pinkie");
-    // Since `R` is not `Copy`, this shows that Maud will auto-ref splice
-    // arguments to find a `Render` impl
-    let result_a = html! { (r) };
-    let result_b = html! { (r) };
-    assert_eq!(result_a.into_string(), "pinkie");
-    assert_eq!(result_b.into_string(), "pinkie");
+    assert_eq!(result.render().into_string(), "<p>Hi, Lyra!</p>");
 }
 
 #[test]
 fn issue_97() {
-    use maud::Render;
-
     struct Pinkie;
-    impl Render for Pinkie {
-        fn render(&self) -> maud::Markup {
+    impl ToHtml for Pinkie {
+        fn append_html_to(&self, context: &mut Context) {
             let x = 42;
-            html! { (x) }
+            html! { (x) }.append_html_to(context);
         }
     }
 
-    assert_eq!(html! { (Pinkie) }.into_string(), "42");
+    assert_eq!(html! { (Pinkie) }.render().into_string(), "42");
 }
 
 #[test]
@@ -95,17 +67,31 @@ fn only_display() {
         }
     }
 
-    assert_eq!(html! { (OnlyDisplay) }.into_string(), "&lt;hello&gt;");
-    assert_eq!(html! { (&OnlyDisplay) }.into_string(), "&lt;hello&gt;");
-    assert_eq!(html! { (&&OnlyDisplay) }.into_string(), "&lt;hello&gt;");
-    assert_eq!(html! { (&&&OnlyDisplay) }.into_string(), "&lt;hello&gt;");
-    assert_eq!(html! { (&&&&OnlyDisplay) }.into_string(), "&lt;hello&gt;");
+    assert_eq!(
+        html! { (OnlyDisplay) }.render().into_string(),
+        "&lt;hello&gt;"
+    );
+    assert_eq!(
+        html! { (&OnlyDisplay) }.render().into_string(),
+        "&lt;hello&gt;"
+    );
+    assert_eq!(
+        html! { (&&OnlyDisplay) }.render().into_string(),
+        "&lt;hello&gt;"
+    );
+    assert_eq!(
+        html! { (&&&OnlyDisplay) }.render().into_string(),
+        "&lt;hello&gt;"
+    );
+    assert_eq!(
+        html! { (&&&&OnlyDisplay) }.render().into_string(),
+        "&lt;hello&gt;"
+    );
 }
 
 #[test]
 fn prefer_render_over_display() {
     use core::fmt::Display;
-    use maud::Render;
 
     struct RenderAndDisplay;
     impl Display for RenderAndDisplay {
@@ -113,33 +99,49 @@ fn prefer_render_over_display() {
             write!(f, "<display>")
         }
     }
-    impl Render for RenderAndDisplay {
-        fn render_to(&self, buffer: &mut String) {
-            buffer.push_str("<render>");
+    impl ToHtml for RenderAndDisplay {
+        fn append_html_to(&self, context: &mut Context) {
+            // XSS-SAFETY: Bypassing escaping for testing purposes.
+            context.push_already_escaped("<render>");
         }
     }
 
-    assert_eq!(html! { (RenderAndDisplay) }.into_string(), "<render>");
-    assert_eq!(html! { (&RenderAndDisplay) }.into_string(), "<render>");
-    assert_eq!(html! { (&&RenderAndDisplay) }.into_string(), "<render>");
-    assert_eq!(html! { (&&&RenderAndDisplay) }.into_string(), "<render>");
-    assert_eq!(html! { (&&&&RenderAndDisplay) }.into_string(), "<render>");
+    assert_eq!(
+        html! { (RenderAndDisplay) }.render().into_string(),
+        "<render>"
+    );
+    assert_eq!(
+        html! { (&RenderAndDisplay) }.render().into_string(),
+        "<render>"
+    );
+    assert_eq!(
+        html! { (&&RenderAndDisplay) }.render().into_string(),
+        "<render>"
+    );
+    assert_eq!(
+        html! { (&&&RenderAndDisplay) }.render().into_string(),
+        "<render>"
+    );
+    assert_eq!(
+        html! { (&&&&RenderAndDisplay) }.render().into_string(),
+        "<render>"
+    );
 
     assert_eq!(
-        html! { (maud::display(RenderAndDisplay)) }.into_string(),
+        html! { (maud::display(RenderAndDisplay)) }
+            .render()
+            .into_string(),
         "&lt;display&gt;"
     );
 }
 
 #[test]
 fn default() {
-    use maud::{Markup, PreEscaped};
-    assert_eq!(Markup::default().0, "");
-    assert_eq!(PreEscaped::<&'static str>::default().0, "");
+    assert_eq!(Html::default().into_string(), "");
 }
 
 #[test]
 fn render_arc() {
     let arc = std::sync::Arc::new("foo");
-    assert_eq!(html! { (arc) }.into_string(), "foo");
+    assert_eq!(html! { (arc) }.render().into_string(), "foo");
 }

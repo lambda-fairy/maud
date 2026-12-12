@@ -36,21 +36,22 @@ html! {
 
 [raw strings]: https://doc.rust-lang.org/reference/tokens.html#raw-string-literals
 
-## Escaping and `PreEscaped`
+## Escaping and already-safe HTML
 
 By default, HTML special characters are escaped automatically.
-Wrap the string in `(PreEscaped())` to disable this escaping.
+Use [`Html::from_already_escaped`][from-already-escaped] to insert a string that is already safe HTML without escaping.
 (See the section on [splices](splices-toggles.md) to learn more about how this works.)
 
 ```rust
-use maud::PreEscaped;
-# let _ = maud::
-html! {
+use maud::{Html, html};
+let _ = html! {
     "<script>alert(\"XSS\")</script>"                // &lt;script&gt;...
-    (PreEscaped("<script>alert(\"XSS\")</script>"))  // <script>...
-}
-# ;
+    // XSS-SAFETY: This hardcoded HTML demonstrates bypassing escaping.
+    (Html::from_already_escaped_const("<script>alert(\"XSS\")</script>"))  // <script>...
+};
 ```
+
+[from-already-escaped]: https://docs.rs/maud/*/maud/struct.Html.html#method.from_already_escaped
 
 ## The `DOCTYPE` constant
 

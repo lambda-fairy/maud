@@ -23,17 +23,19 @@ use maud::html;
 
 fn main() {
     let name = "Lyra";
-    let markup = html! {
+    let template = html! {
         p { "Hi, " (name) "!" }
     };
-    println!("{}", markup.into_string());
+    println!("{}", template.render().into_string());
 }
 ```
 
 `html!` takes a single argument: a template using Maud's custom syntax.
-This call expands to an expression of type [`Markup`][Markup], which can then be converted to a `String` using `.into_string()`.
+This call returns a value that implements [`Template`][Template].
+Call `.render()` to render it to [`Html`][Html], which can then be converted to a `String` using `.into_string()`.
 
-[Markup]: https://docs.rs/maud/*/maud/type.Markup.html
+[Html]: https://docs.rs/maud/*/maud/struct.Html.html
+[Template]: https://docs.rs/maud/*/maud/trait.Template.html
 
 Run this program with `cargo run`, and you should get the following:
 

@@ -369,7 +369,7 @@ impl Builder {
         let push_str_expr = {
             let output_ident = self.output_ident.clone();
             let tail = &self.tail;
-            quote!(#output_ident.push_str(#tail);)
+            quote!(#output_ident.push_already_escaped(#tail);)
         };
         self.tail.clear();
         self.tokens.extend(push_str_expr);

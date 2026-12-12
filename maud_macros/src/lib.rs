@@ -48,9 +48,12 @@ fn expand(input: TokenStream) -> TokenStream {
     quote! {{
         extern crate alloc;
         extern crate maud;
-        let mut #output_ident = alloc::string::String::with_capacity(#size_hint);
-        #stmts
-        #(#diag_tokens)*
-        maud::PreEscaped(#output_ident)
+        maud::macro_private::SomeTemplate::new(
+            #size_hint,
+            move |mut #output_ident: &mut maud::Context| {
+                #stmts
+                #(#diag_tokens)*
+            },
+        )
     }}
 }

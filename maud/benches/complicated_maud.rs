@@ -2,7 +2,9 @@
 
 extern crate test;
 
-use maud::{Markup, html};
+use std::fmt::Display;
+
+use maud::{Template, html};
 
 #[derive(Debug)]
 struct Entry {
@@ -11,7 +13,7 @@ struct Entry {
 }
 
 mod btn {
-    use maud::{Markup, Render, html};
+    use maud::{Context, ToHtml, html};
 
     #[derive(Copy, Clone)]
     pub enum RequestMethod {
@@ -41,29 +43,29 @@ mod btn {
         }
     }
 
-    impl Render for Button<'_> {
-        fn render(&self) -> Markup {
+    impl ToHtml for Button<'_> {
+        fn append_html_to(&self, context: &mut Context) {
             match self.req_meth {
                 RequestMethod::Get => {
-                    html! { a.btn href=(self.path) { (self.label) } }
+                    context.push(html! { a.btn href=(self.path) { (self.label) } });
                 }
                 RequestMethod::Post => {
-                    html! {
+                    context.push(html! {
                         form method="POST" action=(self.path) {
                             input.btn type="submit" value=(self.label);
                         }
-                    }
+                    });
                 }
             }
         }
     }
 }
 
-fn layout<S: AsRef<str>>(title: S, inner: Markup) -> Markup {
+fn layout(title: impl Display, inner: impl Template) -> impl Template {
     html! {
         html {
             head {
-                title { (title.as_ref()) }
+                title { (title) }
             }
             body {
                 (inner)
@@ -93,14 +95,15 @@ fn render_complicated_template(b: &mut test::Bencher) {
             score: 12,
         },
     ]);
+    let teams = &teams;
     b.iter(|| {
         use crate::btn::{Button, RequestMethod};
         layout(
-            format!("Homepage of {year}"),
+            format_args!("Homepage of {year}"),
             html! {
                 h1 { "Hello there!" }
 
-                @for entry in &teams {
+                @for entry in teams {
                     div {
                         strong { (entry.name) ": " (entry.score) }
                         (Button::new("Edit", "edit"))
@@ -110,5 +113,6 @@ fn render_complicated_template(b: &mut test::Bencher) {
                 }
             },
         )
+        .render()
     });
 }

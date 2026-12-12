@@ -1,7 +1,7 @@
 //! Format JSON strings for use in HTML, especially `<script>` tags.
 //!
 //! This module provides a [`Json`] wrapper type which will render its inner
-//! value as HTML-safe JSON, and an implementation of [`Render`] for
+//! value as HTML-safe JSON, and an implementation of [`ToHtml`] for
 //! [`serde_json::Value`] as a convenience.
 //!
 //! # Notes
@@ -50,7 +50,7 @@
 //! };
 //! assert_eq!(
 //!   "<script>console.log(\"Fish \\u0026 Chips\")</script>",
-//!   rendered.into_string(),
+//!   rendered.render().into_string(),
 //! );
 //! ```
 //!
@@ -69,7 +69,7 @@
 //! });
 //! let json_ld_element = html! {
 //!   script type="application/ld+json" { (json_ld_value) }
-//! }.into_string();
+//! }.render().into_string();
 //! assert!(
 //!   json_ld_element.contains(
 //!     r#""description":"Fish and chips \u003cwith mushy peas\u003e "#
@@ -80,21 +80,21 @@
 
 use serde::Serialize;
 
-use crate::Render;
+use crate::ToHtml;
 
 /// A wrapper that renders the inner value as HTML-safe JSON.
 ///
-/// Note that [`Render`] is implemented for [`serde_json::Value`]. If you
+/// Note that [`ToHtml`] is implemented for [`serde_json::Value`]. If you
 /// already have one of those, you don't need this wrapper, though it will do no
 /// harm.
 #[derive(Debug, Clone)]
 pub struct Json<T: Serialize>(pub T);
 
-impl<T: Serialize> Render for Json<T> {
-    fn render_to(&self, buffer: &mut alloc::string::String) {
+impl<T: Serialize> ToHtml for Json<T> {
+    fn append_html_to(&self, context: &mut crate::Context) {
         // SAFETY: We trust `serde_json` to produce UTF-8; see also the
         // commentary in `HtmlSafeJsonFormatter` for why it is UTF-8 safe.
-        let mut writer = unsafe { buffer.as_mut_vec() };
+        let mut writer = unsafe { context.buffer.as_mut_vec() };
         let mut serializer =
             serde_json::ser::Serializer::with_formatter(&mut writer, HtmlSafeJsonFormatter);
         self.0
@@ -103,14 +103,14 @@ impl<T: Serialize> Render for Json<T> {
     }
 }
 
-/// Implement [`Render`] for [`serde_json::Value`] directly.
+/// Implement [`ToHtml`] for [`serde_json::Value`] directly.
 ///
 /// Implementing for [`T: Serialize`][`Serialize`] is not possible because it's
-/// too broad; [`Render`] is already implemented for several types that also
+/// too broad; [`ToHtml`] is already implemented for several types that also
 /// have [`Serialize`] implementations. The [`Json`] wrapper type is available
 /// as a workaround.
-impl Render for serde_json::Value {
-    /// Appends an HTML-safe JSON representation of `self` to the given buffer.
+impl ToHtml for serde_json::Value {
+    /// Appends an HTML-safe JSON representation of `self` to the given context.
     ///
     /// # Panics
     ///
@@ -119,14 +119,8 @@ impl Render for serde_json::Value {
     /// > Serialization can fail if `T`’s implementation of `Serialize` decides
     /// > to fail, or if `T` contains a map with non-string keys.
     ///
-    fn render_to(&self, buffer: &mut alloc::string::String) {
-        // SAFETY: We trust `serde_json` to produce UTF-8; see also the
-        // commentary in `HtmlSafeJsonFormatter` for why it is UTF-8 safe.
-        let mut writer = unsafe { buffer.as_mut_vec() };
-        let mut serializer =
-            serde_json::ser::Serializer::with_formatter(&mut writer, HtmlSafeJsonFormatter);
-        self.serialize(&mut serializer)
-            .expect("could not serialize JSON");
+    fn append_html_to(&self, context: &mut crate::Context) {
+        Json(self).append_html_to(context);
     }
 }
 

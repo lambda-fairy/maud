@@ -31,6 +31,7 @@ fn render_template(b: &mut test::Bencher) {
             score: 12,
         },
     ]);
+    let teams = &teams;
     b.iter(|| {
         html! {
             html {
@@ -49,5 +50,6 @@ fn render_template(b: &mut test::Bencher) {
                 }
             }
         }
+        .render()
     });
 }

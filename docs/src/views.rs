@@ -1,5 +1,5 @@
 use comrak::nodes::AstNode;
-use maud::{html, Markup, PreEscaped, Render, DOCTYPE};
+use maud::{html, Context, Html, ToHtml, DOCTYPE};
 use std::str;
 
 use crate::{
@@ -14,7 +14,7 @@ pub fn main<'a>(
     nav: &[(&str, &'a AstNode<'a>)],
     version: &str,
     hash: &str,
-) -> Markup {
+) -> Html {
     html! {
         (DOCTYPE)
         meta charset="utf-8";
@@ -84,20 +84,24 @@ pub fn main<'a>(
             }
         }
     }
+    .render()
 }
 
 struct Comrak<'a>(&'a AstNode<'a>);
 
-impl Render for Comrak<'_> {
-    fn render_to(&self, buffer: &mut String) {
+impl ToHtml for Comrak<'_> {
+    fn append_html_to(&self, context: &mut Context) {
+        let mut buffer = String::new();
         let highlighter = Highlighter::get();
         comrak::format_html_with_plugins(
             self.0,
             &default_comrak_options(),
-            &mut StringWriter(buffer),
+            &mut StringWriter(&mut buffer),
             &highlighter.as_plugins(),
         )
         .unwrap();
+        // XSS-SAFETY: The Markdown pages are trusted, repository-controlled content.
+        context.push_already_escaped(&buffer);
     }
 }
 
@@ -105,8 +109,8 @@ impl Render for Comrak<'_> {
 /// extra `<p>` tag that we don't want most of the time.
 struct ComrakRemovePTags<'a>(&'a AstNode<'a>);
 
-impl Render for ComrakRemovePTags<'_> {
-    fn render(&self) -> Markup {
+impl ToHtml for ComrakRemovePTags<'_> {
+    fn append_html_to(&self, context: &mut Context) {
         let mut buffer = String::new();
         let highlighter = Highlighter::get();
         comrak::format_html_with_plugins(
@@ -117,20 +121,22 @@ impl Render for ComrakRemovePTags<'_> {
         )
         .unwrap();
         assert!(buffer.starts_with("<p>") && buffer.ends_with("</p>\n"));
-        PreEscaped(
-            buffer
-                .trim_start_matches("<p>")
-                .trim_end_matches("</p>\n")
-                .to_string(),
-        )
+        // XSS-SAFETY: The Markdown pages are trusted, repository-controlled content.
+        context.push_already_escaped(buffer.trim_start_matches("<p>").trim_end_matches("</p>\n"));
     }
 }
 
 struct ComrakText<'a>(&'a AstNode<'a>);
 
-impl Render for ComrakText<'_> {
-    fn render_to(&self, buffer: &mut String) {
-        comrak::format_commonmark(self.0, &default_comrak_options(), &mut StringWriter(buffer))
-            .unwrap();
+impl ToHtml for ComrakText<'_> {
+    fn append_html_to(&self, context: &mut Context) {
+        let mut buffer = String::new();
+        comrak::format_commonmark(
+            self.0,
+            &default_comrak_options(),
+            &mut StringWriter(&mut buffer),
+        )
+        .unwrap();
+        context.push(&buffer);
     }
 }

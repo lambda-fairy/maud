@@ -22,22 +22,22 @@ maud = { version = "*", features = ["actix-web"] }
 # ...
 ```
 
-Actix request handlers can use a `Markup` that implements the `actix_web::Responder` trait.
+Actix request handlers can return `Html`, which implements the `actix_web::Responder` trait.
 
 ```rust,no_run
-use actix_web::{get, App, HttpServer, Result as AwResult};
-use maud::{html, Markup};
+use actix_web::{App, HttpServer, get};
+use maud::{Html, html};
 use std::io;
 
 #[get("/")]
-async fn index() -> AwResult<Markup> {
-    Ok(html! {
+async fn index() -> Html {
+    html! {
         html {
             body {
                 h1 { "Hello World!" }
             }
         }
-    })
+    }.render()
 }
 
 #[actix_web::main]
@@ -60,18 +60,18 @@ maud = { version = "*", features = ["rocket"] }
 # ...
 ```
 
-This adds a `Responder` implementation for the `Markup` type, so you can return the result directly:
+This adds a `Responder` implementation for `Html`, so you can return the rendered result directly:
 
 ```rust,no_run
-use maud::{html, Markup};
+use maud::{html, Html, ToHtml};
 use rocket::{get, routes};
 
 #[get("/<name>")]
-fn hello(name: &str) -> Markup {
+fn hello(name: &str) -> Html {
     html! {
         h1 { "Hello, " (name) "!" }
         p { "Nice to meet you!" }
-    }
+    }.render()
 }
 
 #[rocket::launch]
@@ -83,10 +83,10 @@ fn launch() -> _ {
 # Rouille
 
 Unlike with the other frameworks, Rouille doesn't need any extra features at all!
-Calling `Response::html` on the rendered `Markup` will Just Work®.
+Calling `Response::html` on the rendered `Html` will Just Work®.
 
 ```rust,no_run
-use maud::html;
+use maud::{html, ToHtml};
 use rouille::{Response, router};
 
 fn main() {
@@ -96,7 +96,7 @@ fn main() {
                 Response::html(html! {
                     h1 { "Hello, " (name) "!" }
                     p { "Nice to meet you!" }
-                })
+                }.render().into_string())
             },
             _ => Response::empty_404()
         )
@@ -115,17 +115,17 @@ maud = { version = "*", features = ["axum"] }
 # ...
 ```
 
-This adds an implementation of `IntoResponse` for `Markup`/`PreEscaped<String>`.
-This then allows you to use it directly as a response!
+This adds an implementation of `IntoResponse` for `Html`.
+Render the template to `Html` before returning it as a response.
 
 ```rust,no_run
-use maud::{html, Markup};
+use maud::{html, Html, ToHtml};
 use axum::{Router, routing::get};
 
-async fn hello_world() -> Markup {
+async fn hello_world() -> Html {
     html! {
         h1 { "Hello, World!" }
-    }
+    }.render()
 }
 
 #[tokio::main]
@@ -151,16 +151,15 @@ maud = { version = "*", features = ["warp"] }
 # ...
 ```
 
-This enables `Markup` to be of type `warp::Reply`, making it possible to return it
-immediately from a handler.
+This enables `Html` to be used as a `warp::Reply`.
 
 ```rust,no_run
-use maud::html;
+use maud::{html, ToHtml};
 use warp::Filter;
 
 #[tokio::main]
 async fn main() {
-    let hello = warp::any().map(|| html! { h1 { "Hello, world!" } });
+    let hello = warp::any().map(|| html! { h1 { "Hello, world!" } }.render());
     warp::serve(hello).run(([127, 0, 0, 1], 8000)).await;
 }
 ```
@@ -176,11 +175,10 @@ maud = { version = "*", features = ["submillisecond"] }
 # ...
 ```
 
-This adds an implementation of `IntoResponse` for `Markup`/`PreEscaped<String>`.
-This then allows you to use it directly as a response!
+This adds an implementation of `IntoResponse` for `Html`.
 
 ```rust,no_run
-use maud::{html, Markup};
+use maud::{html, Html, ToHtml};
 use std::io::Result;
 use submillisecond::{router, Application};
 
@@ -192,10 +190,10 @@ fn main() -> Result<()> {
     .serve("0.0.0.0:3000")
 }
 
-fn helloworld() -> Markup {
+fn helloworld() -> Html {
     html! {
         h1 { "Hello, World!" }
-    }
+    }.render()
 }
 ```
 
@@ -210,18 +208,17 @@ maud = { version = "*", features = ["poem"] }
 # ...
 ```
 
-This adds an implementation of `poem::IntoResponse` for `Markup`/`PreEscaped<String>`.
-This then allows you to use it directly as a response!
+This adds an implementation of `poem::IntoResponse` for `Html`.
 
 ```rust,no_run
-use maud::{html, Markup};
+use maud::{html, Html, ToHtml};
 use poem::{get, handler, listener::TcpListener, Route, Server};
 
 #[handler]
-fn hello_world() -> Markup {
+fn hello_world() -> Html {
     html! {
         h1 { "Hello, World!" }
-    }
+    }.render()
 }
 
 #[tokio::main]
@@ -245,18 +242,17 @@ maud = { version = "*", features = ["salvo"] }
 # ...
 ```
 
-This adds an implementation of `Scribe` for `Markup`/`PreEscaped<String>`.
-This then allows you to use it directly as a response!
+This adds an implementation of `Scribe` for `Html`.
 
 ```rust,no_run
-use maud::{html, Markup};
+use maud::{html, ToHtml};
 use salvo::prelude::*;
 
 #[handler]
 async fn hello_world(res: &mut Response) {
     res.render(html! {
         h1 { "Hello, World!" }
-    });
+    }.render());
 }
 
 #[tokio::main]
