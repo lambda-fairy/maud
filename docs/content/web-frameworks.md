@@ -36,7 +36,7 @@ async fn index() -> Html {
                 h1 { "Hello World!" }
             }
         }
-    }.render()
+    }
 }
 
 #[actix_web::main]
@@ -62,7 +62,7 @@ maud = { version = "*", features = ["rocket"] }
 This adds a `Responder` implementation for `Html`, so you can return the rendered result directly:
 
 ```rust,no_run
-use maud::{html, Html, ToHtml};
+use maud::{Html, html};
 use rocket::{get, routes};
 
 #[get("/<name>")]
@@ -70,7 +70,7 @@ fn hello(name: &str) -> Html {
     html! {
         h1 { "Hello, " (name) "!" }
         p { "Nice to meet you!" }
-    }.render()
+    }
 }
 
 #[rocket::launch]
@@ -94,13 +94,13 @@ This adds an implementation of `IntoResponse` for `Html`.
 Render the template to `Html` before returning it as a response.
 
 ```rust,no_run
-use maud::{html, Html, ToHtml};
+use maud::{Html, html};
 use axum::{Router, routing::get};
 
 async fn hello_world() -> Html {
     html! {
         h1 { "Hello, World!" }
-    }.render()
+    }
 }
 
 #[tokio::main]
@@ -129,12 +129,12 @@ maud = { version = "*", features = ["warp"] }
 This enables `Html` to be used as a `warp::Reply`.
 
 ```rust,no_run
-use maud::{html, ToHtml};
+use maud::html;
 use warp::Filter;
 
 #[tokio::main]
 async fn main() {
-    let hello = warp::any().map(|| html! { h1 { "Hello, world!" } }.render());
+    let hello = warp::any().map(|| html! { h1 { "Hello, world!" } });
     warp::serve(hello).run(([127, 0, 0, 1], 8000)).await;
 }
 ```
@@ -153,7 +153,7 @@ maud = { version = "*", features = ["submillisecond"] }
 This adds an implementation of `IntoResponse` for `Html`.
 
 ```rust,no_run
-use maud::{html, Html, ToHtml};
+use maud::{html, Html};
 use std::io::Result;
 use submillisecond::{router, Application};
 
@@ -168,7 +168,7 @@ fn main() -> Result<()> {
 fn helloworld() -> Html {
     html! {
         h1 { "Hello, World!" }
-    }.render()
+    }
 }
 ```
 
@@ -186,14 +186,14 @@ maud = { version = "*", features = ["poem"] }
 This adds an implementation of `poem::IntoResponse` for `Html`.
 
 ```rust,no_run
-use maud::{html, Html, ToHtml};
+use maud::{html, Html};
 use poem::{get, handler, listener::TcpListener, Route, Server};
 
 #[handler]
 fn hello_world() -> Html {
     html! {
         h1 { "Hello, World!" }
-    }.render()
+    }
 }
 
 #[tokio::main]
@@ -220,14 +220,14 @@ maud = { version = "*", features = ["salvo"] }
 This adds an implementation of `Scribe` for `Html`.
 
 ```rust,no_run
-use maud::{html, ToHtml};
+use maud::html;
 use salvo::prelude::*;
 
 #[handler]
 async fn hello_world(res: &mut Response) {
     res.render(html! {
         h1 { "Hello, World!" }
-    }.render());
+    });
 }
 
 #[tokio::main]
