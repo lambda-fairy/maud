@@ -4,7 +4,7 @@ extern crate test;
 
 use std::fmt::Display;
 
-use maud::{Html, html};
+use maud::{ToHtml, html_lazy};
 
 #[derive(Debug)]
 struct Entry {
@@ -13,7 +13,7 @@ struct Entry {
 }
 
 mod btn {
-    use maud::{Context, ToHtml, html};
+    use maud::{Context, ToHtml, html_lazy};
 
     #[derive(Copy, Clone)]
     pub enum RequestMethod {
@@ -47,10 +47,10 @@ mod btn {
         fn append_html_to(&self, context: &mut Context) {
             match self.req_meth {
                 RequestMethod::Get => {
-                    context.push(html! { a.btn href=(self.path) { (self.label) } });
+                    context.push(html_lazy! { a.btn href=(self.path) { (self.label) } });
                 }
                 RequestMethod::Post => {
-                    context.push(html! {
+                    context.push(html_lazy! {
                         form method="POST" action=(self.path) {
                             input.btn type="submit" value=(self.label);
                         }
@@ -61,8 +61,8 @@ mod btn {
     }
 }
 
-fn layout(title: impl Display, inner: Html) -> Html {
-    html! {
+fn layout(title: impl Display, inner: impl ToHtml) -> impl ToHtml {
+    html_lazy! {
         html {
             head {
                 title { (title) }
@@ -100,7 +100,7 @@ fn render_complicated_template(b: &mut test::Bencher) {
         use crate::btn::{Button, RequestMethod};
         layout(
             format_args!("Homepage of {year}"),
-            html! {
+            html_lazy! {
                 h1 { "Hello there!" }
 
                 @for entry in teams {
@@ -113,5 +113,6 @@ fn render_complicated_template(b: &mut test::Bencher) {
                 }
             },
         )
+        .to_html()
     });
 }

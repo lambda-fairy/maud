@@ -33,6 +33,32 @@ use core::fmt::{self, Arguments, Display, Write};
 /// ```
 pub use maud_macros::html;
 
+/// Constructs an [`HtmlLazy`] fragment using Maud syntax.
+///
+/// Unlike [`html!`], this macro defers rendering until the fragment is appended
+/// to a [`Context`]. It writes directly into that context's buffer instead of
+/// allocating an intermediate `String`. This can avoid repeated allocations
+/// when composing many nested templates.
+///
+/// # Example
+///
+/// ```
+/// use maud::{html, html_lazy};
+///
+/// let item = html_lazy! { li { "Lyra Heartstrings" } };
+/// let list = html! {
+///     ul {
+///         (item)
+///         (html_lazy! { li { "Sweetie Drops" } })
+///     }
+/// };
+/// assert_eq!(
+///     list.into_string(),
+///     "<ul><li>Lyra Heartstrings</li><li>Sweetie Drops</li></ul>",
+/// );
+/// ```
+pub use maud_macros::html_lazy;
+
 mod escape;
 
 #[cfg(feature = "json")]
@@ -113,6 +139,16 @@ impl fmt::Write for Context {
 pub trait ToHtml {
     /// Appends an HTML representation of `self` to the given buffer.
     fn append_html_to(&self, context: &mut Context);
+
+    /// Renders `self` to HTML.
+    fn to_html(&self) -> Html {
+        let mut context = Context {
+            buffer: String::new(),
+        };
+        self.append_html_to(&mut context);
+        // XSS-SAFETY: `Context` ensures that all data written to it is escaped for HTML.
+        Html::from_already_escaped(context.buffer)
+    }
 }
 
 impl ToHtml for str {
@@ -330,6 +366,17 @@ impl Default for Html {
 /// ```
 pub const DOCTYPE: Html = Html::from_already_escaped_const("<!DOCTYPE html>");
 
+/// Represents an HTML fragment that hasn't been rendered yet.
+pub struct HtmlLazy<F> {
+    action: F,
+}
+
+impl<F: Fn(&mut Context)> ToHtml for HtmlLazy<F> {
+    fn append_html_to(&self, context: &mut Context) {
+        (self.action)(context);
+    }
+}
+
 #[cfg(feature = "rocket")]
 mod rocket_support {
     extern crate std;
@@ -451,7 +498,7 @@ mod salvo_support {
 
 #[doc(hidden)]
 pub mod macro_private {
-    use crate::{Context, Html, ToHtml, display};
+    use crate::{Context, Html, HtmlLazy, ToHtml, display};
     use alloc::string::String;
     use core::fmt::Display;
 
@@ -464,6 +511,10 @@ pub mod macro_private {
     pub fn context_finish(context: Context) -> Html {
         // XSS-SAFETY: `Context` ensures that all data written to it is escaped for HTML.
         Html::from_already_escaped(context.buffer)
+    }
+
+    pub fn html_lazy_new<F: Fn(&mut Context)>(action: F) -> HtmlLazy<F> {
+        HtmlLazy { action }
     }
 
     #[doc(hidden)]
