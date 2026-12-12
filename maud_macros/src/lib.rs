@@ -48,7 +48,7 @@ fn expand(input: TokenStream) -> TokenStream {
     quote! {{
         extern crate alloc;
         extern crate maud;
-        maud::macro_private::SomeTemplate::new(
+        maud::macro_private::TemplateFn::new(
             #size_hint,
             move |mut #output_ident: &mut maud::Context| {
                 #stmts

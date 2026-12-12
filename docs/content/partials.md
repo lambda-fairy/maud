@@ -53,5 +53,5 @@ Here's an example:
 let page = page("Hello!", html! {
     div { "Greetings, Maud." }
 });
-println!("{}", page.render().into_string());
+println!("{}", page.render_to_string());
 ```
