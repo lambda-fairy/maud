@@ -1,10 +1,9 @@
 # Web framework integration
 
-Maud includes support for these web frameworks: [Actix], [Rocket], [Rouille], [Axum], [Poem], and [Salvo].
+Maud includes support for these web frameworks: [Actix], [Rocket], [Axum], [Poem], and [Salvo].
 
 [Actix]: https://actix.rs/
 [Rocket]: https://rocket.rs/
-[Rouille]: https://github.com/tomaka/rouille
 [Axum]: https://docs.rs/axum/
 [Warp]: https://seanmonstar.com/blog/warp/
 [Submillisecond]: https://github.com/lunatic-solutions/submillisecond
@@ -77,30 +76,6 @@ fn hello(name: &str) -> Html {
 #[rocket::launch]
 fn launch() -> _ {
     rocket::build().mount("/", routes![hello])
-}
-```
-
-# Rouille
-
-Unlike with the other frameworks, Rouille doesn't need any extra features at all!
-Calling `Response::html` on the rendered `Html` will Just Work®.
-
-```rust,no_run
-use maud::{html, ToHtml};
-use rouille::{Response, router};
-
-fn main() {
-    rouille::start_server("localhost:8000", move |request| {
-        router!(request,
-            (GET) (/{name: String}) => {
-                Response::html(html! {
-                    h1 { "Hello, " (name) "!" }
-                    p { "Nice to meet you!" }
-                }.render().into_string())
-            },
-            _ => Response::empty_404()
-        )
-    });
 }
 ```
 

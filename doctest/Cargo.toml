@@ -10,7 +10,6 @@ ammonia = "4"
 maud = { path = "../maud", features = ["actix-web", "rocket", "axum", "warp", "submillisecond", "poem", "salvo"] }
 pulldown-cmark = "0.13"
 rocket = "0.5"
-rouille = "3"
 submillisecond = "0.4.1"
 tokio = { version = "1.9.0", features = ["rt", "macros", "rt-multi-thread"] }
 axum = "0.8"
