@@ -1,8 +1,11 @@
 //! Format JSON strings for use in HTML, especially `<script>` tags.
 //!
-//! This module provides a [`Json`] wrapper type which renders its inner value
-//! as HTML-safe JSON, and an implementation of [`ToHtml`] for
-//! [`serde_json::Value`] as a convenience.
+//! This module provides:
+//!
+//! * A [`Json`] wrapper type which renders its inner value as HTML-safe JSON;
+//!
+//! * Implementations of [`ToHtml`] for [`serde_json::Value`] and
+//!   [`serde_json::value::RawValue`] as convenience.
 //!
 //! # Behavior
 //!
@@ -67,19 +70,28 @@
 //! ```
 
 use serde::Serialize;
+use serde_json::ser::{CharEscape::AsciiControl, CompactFormatter, Formatter};
 
-use crate::ToHtml;
+use crate::{Context, ToHtml};
 
 /// A wrapper that renders the inner value as HTML-safe JSON.
 ///
-/// Note that [`ToHtml`] is implemented for [`serde_json::Value`]. If you
-/// already have one of those, you don't need this wrapper, though it will do no
-/// harm.
+/// Note that [`ToHtml`] is implemented for [`serde_json::Value`] and
+/// [`RawValue`](serde_json::value::RawValue). If you already have one of those,
+/// you don't need this wrapper, though it will do no harm.
+///
+/// # Panics
+///
+/// The `ToHtml` implementation will panic if JSON serialization fails. This can
+/// happen if:
+///
+/// * The underlying `Serialize` implementation decides to fail;
+/// * The `Serialize` implementation produces a map with non-string keys.
 #[derive(Debug, Clone)]
 pub struct Json<T: Serialize>(pub T);
 
 impl<T: Serialize> ToHtml for Json<T> {
-    fn append_html_to(&self, context: &mut crate::Context) {
+    fn append_html_to(&self, context: &mut Context) {
         // SAFETY: We trust `serde_json` to produce UTF-8; see also the
         // commentary in `HtmlSafeJsonFormatter` for why it is UTF-8 safe.
         let mut writer = unsafe { context.buffer.as_mut_vec() };
@@ -91,23 +103,18 @@ impl<T: Serialize> ToHtml for Json<T> {
     }
 }
 
-/// Implement [`ToHtml`] for [`serde_json::Value`] directly.
-///
-/// Implementing for [`T: Serialize`][`Serialize`] is not possible because it's
-/// too broad; [`ToHtml`] is already implemented for several types that also
-/// have [`Serialize`] implementations. The [`Json`] wrapper type is available
-/// as a workaround.
+/// Unlike with general [`Json`] values, this implementation cannot panic, as
+/// the data is already JSON-serializable by construction.
 impl ToHtml for serde_json::Value {
-    /// Appends an HTML-safe JSON representation of `self` to the given context.
-    ///
-    /// # Panics
-    ///
-    /// Panics if the JSON value cannot be serialized. `serde_json` says:
-    ///
-    /// > Serialization can fail if `T`’s implementation of `Serialize` decides
-    /// > to fail, or if `T` contains a map with non-string keys.
-    ///
-    fn append_html_to(&self, context: &mut crate::Context) {
+    fn append_html_to(&self, context: &mut Context) {
+        Json(self).append_html_to(context);
+    }
+}
+
+/// Unlike with general [`Json`] values, this implementation cannot panic, as
+/// the data is already JSON-serializable by construction.
+impl ToHtml for serde_json::value::RawValue {
+    fn append_html_to(&self, context: &mut Context) {
         Json(self).append_html_to(context);
     }
 }
@@ -123,18 +130,42 @@ impl serde_json::ser::Formatter for HtmlSafeJsonFormatter {
     where
         W: ?Sized + ::std::io::Write,
     {
-        use serde_json::ser::CharEscape::AsciiControl;
-
-        let mut offset = 0;
-        for (index, byte) in fragment.bytes().enumerate() {
-            if matches!(byte, b'<' | b'>' | b'&') {
-                writer.write_all(&fragment.as_bytes()[offset..index])?;
-                self.write_char_escape(writer, AsciiControl(byte))?;
-                offset = index + 1;
-            }
-        }
-        writer.write_all(&fragment.as_bytes()[offset..])?;
-
-        Ok(())
+        write_escaped_fragment(writer, fragment)
     }
+
+    /// Writes a raw fragment to the specified writer.
+    ///
+    /// It replaces `<`, `>`, and `&` characters with `\u003c`, `\u003e`, and
+    /// `\u0026` Unicode escape sequences respectively.
+    ///
+    /// This scans the entire JSON fragment, not just the strings; however,
+    /// since `RawValue` is guaranteed to be valid, and the three characters
+    /// only appear in strings, this is still correct.
+    fn write_raw_fragment<W>(&mut self, writer: &mut W, fragment: &str) -> std::io::Result<()>
+    where
+        W: ?Sized + std::io::Write,
+    {
+        write_escaped_fragment(writer, fragment)
+    }
+}
+
+/// Writes a JSON fragment to the specified writer.
+///
+/// It replaces `<`, `>`, and `&` characters with `\u003c`, `\u003e`, and
+/// `\u0026` Unicode escape sequences respectively.
+fn write_escaped_fragment<W>(writer: &mut W, fragment: &str) -> std::io::Result<()>
+where
+    W: ?Sized + std::io::Write,
+{
+    let mut offset = 0;
+    for (index, byte) in fragment.bytes().enumerate() {
+        if matches!(byte, b'<' | b'>' | b'&') {
+            writer.write_all(&fragment.as_bytes()[offset..index])?;
+            CompactFormatter.write_char_escape(writer, AsciiControl(byte))?;
+            offset = index + 1;
+        }
+    }
+    writer.write_all(&fragment.as_bytes()[offset..])?;
+
+    Ok(())
 }
