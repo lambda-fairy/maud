@@ -31,7 +31,8 @@ fn main() {
 ```
 
 `html!` takes a single argument: a template using Maud's custom syntax.
-This call returns a value that implements [`Template`][Template]. Call `.render()` to render it to [`Html`][Html], which can then be converted to a `String` using `.into_string()`.
+This call returns a value that implements [`Template`][Template].
+Call `.render()` to render it to [`Html`][Html], which can then be converted to a `String` using `.into_string()`.
 
 [Html]: https://docs.rs/maud/*/maud/struct.Html.html
 [Template]: https://docs.rs/maud/*/maud/trait.Template.html
