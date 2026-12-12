@@ -42,7 +42,10 @@ mod escape;
 extern crate std;
 
 #[cfg(feature = "json")]
-pub mod json;
+mod json;
+
+#[cfg(feature = "json")]
+pub use json::Json;
 
 /// A template that can be rendered to HTML.
 #[must_use = "`html!` does nothing until it is rendered"]
