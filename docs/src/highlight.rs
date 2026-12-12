@@ -1,6 +1,6 @@
 use comrak::{
+    options::Plugins,
     plugins::syntect::{SyntectAdapter, SyntectAdapterBuilder},
-    Plugins,
 };
 use std::rc::Rc;
 use syntect::highlighting::{Color, ThemeSet};

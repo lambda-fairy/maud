@@ -10,7 +10,7 @@ pub struct Page<'a> {
 }
 
 impl<'a> Page<'a> {
-    pub fn load(arena: &'a Arena<AstNode<'a>>, path: impl AsRef<Path>) -> io::Result<Self> {
+    pub fn load(arena: &'a Arena<'a>, path: impl AsRef<Path>) -> io::Result<Self> {
         let buffer = fs::read_to_string(path)?;
         let content = comrak::parse_document(arena, &buffer, &default_comrak_options());
 
@@ -33,7 +33,7 @@ impl<'a> Page<'a> {
 
 pub fn default_comrak_options() -> Options<'static> {
     let mut options = Options::default();
-    options.extension.header_ids = Some("".to_string());
-    options.render.unsafe_ = true;
+    options.extension.header_id_prefix = Some("".to_string());
+    options.render.r#unsafe = true;
     options
 }

@@ -1,8 +1,5 @@
-use comrak::{nodes::AstNode, Arena};
-use docs::{
-    page::{default_comrak_options, Page},
-    string_writer::StringWriter,
-};
+use comrak::Arena;
+use docs::page::{default_comrak_options, Page};
 use std::{env, error::Error, fs, io, path::Path, str};
 
 fn main() -> Result<(), Box<dyn Error>> {
@@ -39,19 +36,11 @@ fn build_nav(entries: &[(&str, &str)], nav_path: &str) -> Result<(), Box<dyn Err
     Ok(())
 }
 
-fn load_page_title<'a>(
-    arena: &'a Arena<AstNode<'a>>,
-    path: impl AsRef<Path>,
-) -> io::Result<Option<String>> {
+fn load_page_title<'a>(arena: &'a Arena<'a>, path: impl AsRef<Path>) -> io::Result<Option<String>> {
     let page = Page::load(arena, path)?;
     let title = page.title.map(|title| {
         let mut buffer = String::new();
-        comrak::format_commonmark(
-            title,
-            &default_comrak_options(),
-            &mut StringWriter(&mut buffer),
-        )
-        .unwrap();
+        comrak::format_commonmark(title, &default_comrak_options(), &mut buffer).unwrap();
         buffer
     });
     Ok(title)
