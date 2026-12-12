@@ -43,12 +43,14 @@ Use [`Html::from_already_escaped`][from-already-escaped] to insert a string that
 (See the section on [splices](splices-toggles.md) to learn more about how this works.)
 
 ```rust
-use maud::{Html, html};
-let _ = html! {
+use maud::Html;
+# let _ = maud::
+html! {
     "<script>alert(\"XSS\")</script>"                // &lt;script&gt;...
     // XSS-SAFETY: This hardcoded HTML demonstrates bypassing escaping.
     (Html::from_already_escaped_const("<script>alert(\"XSS\")</script>"))  // <script>...
-};
+}
+# ;
 ```
 
 [from-already-escaped]: https://docs.rs/maud/*/maud/struct.Html.html#method.from_already_escaped
