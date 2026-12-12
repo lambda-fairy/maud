@@ -393,20 +393,14 @@ mod actix_support {
         type Error = <String as MessageBody>::Error;
 
         fn size(&self) -> BodySize {
-            BodySize::Sized(self.inner.len() as u64)
+            self.inner.size()
         }
 
         fn poll_next(
             self: Pin<&mut Self>,
-            _: &mut Context<'_>,
+            cx: &mut Context<'_>,
         ) -> Poll<Option<Result<Bytes, Self::Error>>> {
-            let this = self.get_mut();
-            if this.inner.is_empty() {
-                return Poll::Ready(None);
-            }
-
-            let body = core::mem::replace(&mut this.inner, alloc::borrow::Cow::Borrowed(""));
-            Poll::Ready(Some(Ok(Bytes::from(body.into_owned()))))
+            Pin::new(&mut self.get_mut().inner).poll_next(cx)
         }
     }
 

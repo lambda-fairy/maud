@@ -25,19 +25,19 @@ maud = { version = "*", features = ["actix-web"] }
 Actix request handlers can return `Html`, which implements the `actix_web::Responder` trait.
 
 ```rust,no_run
-use actix_web::{get, App, HttpServer, Result as AwResult};
-use maud::{html, Html, ToHtml};
+use actix_web::{App, HttpServer, get};
+use maud::{Html, html};
 use std::io;
 
 #[get("/")]
-async fn index() -> AwResult<Html> {
-    Ok(html! {
+async fn index() -> Html {
+    html! {
         html {
             body {
                 h1 { "Hello World!" }
             }
         }
-    }.render())
+    }.render()
 }
 
 #[actix_web::main]
