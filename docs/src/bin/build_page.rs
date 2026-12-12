@@ -1,5 +1,5 @@
 use comrak::{
-    nodes::{AstNode, NodeCodeBlock, NodeHeading, NodeLink, NodeValue},
+    nodes::{AstNode, NodeValue},
     Arena,
 };
 use docs::{
@@ -69,8 +69,8 @@ fn postprocess<'a>(content: &'a AstNode<'a>) {
 fn lower_headings<'a>(root: &'a AstNode<'a>) {
     for node in root.descendants() {
         let mut data = node.data.borrow_mut();
-        if let NodeValue::Heading(NodeHeading { level, .. }) = &mut data.value {
-            *level += 1;
+        if let NodeValue::Heading(heading) = &mut data.value {
+            heading.level += 1;
         }
     }
 }
@@ -78,10 +78,10 @@ fn lower_headings<'a>(root: &'a AstNode<'a>) {
 fn rewrite_md_links<'a>(root: &'a AstNode<'a>) {
     for node in root.descendants() {
         let mut data = node.data.borrow_mut();
-        if let NodeValue::Link(NodeLink { url, .. }) = &mut data.value {
-            if url.ends_with(".md") {
-                url.truncate(url.len() - ".md".len());
-                url.push_str(".html");
+        if let NodeValue::Link(link) = &mut data.value {
+            if link.url.ends_with(".md") {
+                link.url.truncate(link.url.len() - ".md".len());
+                link.url.push_str(".html");
             }
         }
     }
@@ -90,13 +90,14 @@ fn rewrite_md_links<'a>(root: &'a AstNode<'a>) {
 fn strip_rustdoc_idioms<'a>(root: &'a AstNode<'a>) {
     for node in root.descendants() {
         let mut data = node.data.borrow_mut();
-        if let NodeValue::CodeBlock(NodeCodeBlock { info, literal, .. }) = &mut data.value {
+        if let NodeValue::CodeBlock(code_block) = &mut data.value {
             // Rustdoc uses commas, but CommonMark uses spaces
-            *info = info.replace(",", " ");
+            code_block.info = code_block.info.replace(",", " ");
 
             // Rustdoc uses "#" to represent hidden setup code
-            if info.split_whitespace().next() == Some("rust") {
-                *literal = literal
+            if code_block.info.split_whitespace().next() == Some("rust") {
+                code_block.literal = code_block
+                    .literal
                     .split('\n')
                     .filter(|line| {
                         let line = line.trim();

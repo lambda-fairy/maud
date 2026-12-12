@@ -5,7 +5,6 @@ use std::str;
 use crate::{
     highlight::Highlighter,
     page::{default_comrak_options, Page},
-    string_writer::StringWriter,
 };
 
 pub fn main<'a>(
@@ -96,7 +95,7 @@ impl ToHtml for Comrak<'_> {
         comrak::format_html_with_plugins(
             self.0,
             &default_comrak_options(),
-            &mut StringWriter(&mut buffer),
+            &mut buffer,
             &highlighter.as_plugins(),
         )
         .unwrap();
@@ -116,7 +115,7 @@ impl ToHtml for ComrakRemovePTags<'_> {
         comrak::format_html_with_plugins(
             self.0,
             &default_comrak_options(),
-            &mut StringWriter(&mut buffer),
+            &mut buffer,
             &highlighter.as_plugins(),
         )
         .unwrap();
@@ -131,12 +130,7 @@ struct ComrakText<'a>(&'a AstNode<'a>);
 impl ToHtml for ComrakText<'_> {
     fn append_html_to(&self, context: &mut Context) {
         let mut buffer = String::new();
-        comrak::format_commonmark(
-            self.0,
-            &default_comrak_options(),
-            &mut StringWriter(&mut buffer),
-        )
-        .unwrap();
+        comrak::format_commonmark(self.0, &default_comrak_options(), &mut buffer).unwrap();
         context.push(&buffer);
     }
 }
