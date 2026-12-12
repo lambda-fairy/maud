@@ -19,9 +19,9 @@ struct Css(&'static str);
 
 impl ToHtml for Css {
     fn append_html_to(&self, context: &mut Context) {
-        html! {
+        context.push(html! {
             link rel="stylesheet" type="text/css" href=(self.0);
-        }.append_html_to(context);
+        });
     }
 }
 ```
@@ -72,7 +72,7 @@ impl<T: AsRef<str>> ToHtml for Markdown<T> {
         // Sanitize it with ammonia
         let safe_html = ammonia::clean(&unsafe_html);
         // XSS-SAFETY: ammonia sanitizes the generated HTML.
-        Html::from_already_escaped(safe_html).append_html_to(context);
+        context.push_already_escaped(&safe_html);
     }
 }
 ```
