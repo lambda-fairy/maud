@@ -56,15 +56,35 @@ pub trait Template: ToHtml {
 /// This wraps a `String` buffer and ensures that data written to it is HTML
 /// escaped.
 ///
-/// There's no public constructor for `Context`. Instead, use the [`html!`] macro
-/// and call [`Template::render`] to render the result.
+/// Most of the time, you won't need to create a `Context` directly. Instead,
+/// use the [`html!`] macro and call [`Template::render`] to render the result.
 pub struct Context {
     buffer: String,
 }
 
 impl Context {
-    // Runs a closure with a new `Context` with a preallocated buffer, returning the rendered HTML.
-    fn with_capacity(capacity: usize, action: impl FnOnce(&mut Context)) -> Html {
+    /// Runs a closure with a new `Context`, reusing the storage from the given
+    /// buffer.
+    ///
+    /// Any existing data in the buffer is discarded; only the capacity is
+    /// preserved. This is useful for reusing a buffer across multiple
+    /// renderings to reduce allocations.
+    ///
+    /// **This is a niche method.** If you don't need the flexibility, use
+    /// [`Template::render`] instead.
+    pub fn render_with_buffer(mut buffer: String, action: impl FnOnce(&mut Context)) -> Html {
+        buffer.clear();
+        let mut context = Context { buffer };
+        action(&mut context);
+        // XSS-SAFETY: `Context` ensures that all data written to it is escaped for HTML.
+        Html::from_already_escaped(context.buffer)
+    }
+
+    /// Runs a closure with a new `Context`, using a new buffer with the given
+    /// capacity.
+    ///
+    /// This is a private method that's used by [`Template::render`].
+    fn render_with_capacity(capacity: usize, action: impl FnOnce(&mut Context)) -> Html {
         let mut context = Context {
             buffer: String::with_capacity(capacity),
         };
@@ -512,7 +532,7 @@ pub mod macro_private {
 
     impl<F: Fn(&mut Context)> Template for SomeTemplate<F> {
         fn render(&self) -> Html {
-            Context::with_capacity(self.size_hint, |context| (self.closure)(context))
+            Context::render_with_capacity(self.size_hint, |context| (self.closure)(context))
         }
     }
 
