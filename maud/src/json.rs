@@ -1,37 +1,25 @@
 //! Format JSON strings for use in HTML, especially `<script>` tags.
 //!
-//! This module provides a [`Json`] wrapper type which will render its inner
-//! value as HTML-safe JSON, and an implementation of [`ToHtml`] for
+//! This module provides a [`Json`] wrapper type which renders its inner value
+//! as HTML-safe JSON, and an implementation of [`ToHtml`] for
 //! [`serde_json::Value`] as a convenience.
 //!
-//! # Notes
+//! # Behavior
 //!
-//! This does *not* follow [WHATWG advice][advice-whatwg] for embedding content
-//! into `<script>` tags, *nor* does it follow the [JSON-LD spec's
-//! advice][advice-json-ld].
+//! In JSON strings (including object keys), the `<`, `>`, and `&` characters
+//! are replaced with `\u003c`, `\u003e`, and `\u0026` respectively. This allows
+//! embedding in most contexts. Unlike other approaches, the result is still
+//! valid JSON and can be parsed as-is.
 //!
-//! The WHATWG's advice _for `<script>` elements_ suggests replacing `<`
-//! characters with `\x3C`. This works when embedding JSON into a `<script>`
-//! element that is being used for JavaScript because `\xNN` escapes are allowed
-//! in JavaScript, but it does not work when embedding, say, JSON-LD into a
-//! `<script>` element. These `\xNN` escape sequences are not recognised by JSON
-//! parsers, and their use renders the JSON payload invalid.
+//! Alternatives not taken:
 //!
-//! The JSON-LD spec suggests replacing several characters – `<`, `>`, `&`, and
-//! quotes – with HTML entities. It follows that every receiving processor must
-//! then reverse this transformation, but this does not seem to happen in
-//! practice.
+//! * [WHATWG advice for `<script>` elements][advice-whatwg] suggests replacing
+//!   `<` characters with `\x3C`. While this is valid JavaScript, it is not
+//!   valid JSON and so breaks JSON-LD and other JSON parsers.
 //!
-//! Instead, this module replaces `<`, `>`, and `&` characters in JSON strings
-//! (including object keys) with `\u003c`, `\u003e`, and `\u0026` Unicode escape
-//! sequences respectively. This is understood by JSON parsers but is inert as
-//! far as HTML `<script>` tags are concerned, and neutralises misinterpretation
-//! of embedded HTML, XML, entities, and other `<…>` tagged content by HTML
-//! processors. Notably, this also prevents HTML comments (i.e. `<!-- … -->`)
-//! from being opened or prematurely closed by JSON within the `<script>` tag.
-//! The JSON content is still entirely valid and able to be parsed as-is, with
-//! no pre- or post-processing required; it could be copied and pasted from the
-//! source document into a `.json` file and it would work.
+//! * [JSON-LD][advice-json-ld] suggests using HTML entities such as `&lt;` and
+//!   `&gt;`. While this is valid in most HTML contexts, it doesn't work inside
+//!   `<script>` elements which don't decode HTML entities.
 //!
 //! [advice-whatwg]:
 //!     https://html.spec.whatwg.org/multipage/scripting.html#restrictions-for-contents-of-script-elements
@@ -43,38 +31,38 @@
 //! Safely passing a value from the server into a script in the page:
 //!
 //! ```rust
-//! # use maud::{html, json::Json};
-//! let foodstuff = "Fish & Chips";
+//! use maud::{html, json::Json};
+//! let foodstuff = "Candy & cupcakes";
 //! let rendered = html! {
-//!   script { "console.log(" (Json(foodstuff)) ")" }
+//!     script { "console.log(" (Json(foodstuff)) ")" }
 //! };
 //! assert_eq!(
-//!   "<script>console.log(\"Fish \\u0026 Chips\")</script>",
-//!   rendered.render().into_string(),
+//!     r#"<script>console.log("Candy \u0026 cupcakes")</script>"#,
+//!     rendered.render().into_string(),
 //! );
 //! ```
 //!
 //! Embedding JSON-LD content into a page:
 //!
 //! ```rust
-//! # use maud::html;
+//! use maud::html;
 //! let json_ld_value = serde_json::json!({
-//!   "@context": "https://schema.org",
-//!   "@type": "BlogPosting",
-//!   "mainEntityOfPage": { "@type": "WebPage", "@id": "https://example.org/json-ld" },
-//!   "headline": "Fish & Chips",
-//!   "description": "Fish and chips <with mushy peas> is a classic British meal.",
-//!   "datePublished": "2025-10-19T19:06:03Z",
-//!   "keywords": ["fish", "chips"],
+//!     "@context": "https://schema.org",
+//!     "@type": "BlogPosting",
+//!     "mainEntityOfPage": { "@type": "WebPage", "@id": "https://example.org/json-ld" },
+//!     "headline": "Candy & cupcakes",
+//!     "description": "Candy and cupcakes <with sprinkles> are Pinkie Pie's favorite foods.",
+//!     "datePublished": "2025-10-19T19:06:03Z",
+//!     "keywords": ["candy", "cupcakes", "sprinkles"],
 //! });
 //! let json_ld_element = html! {
-//!   script type="application/ld+json" { (json_ld_value) }
+//!     script type="application/ld+json" { (json_ld_value) }
 //! }.render().into_string();
 //! assert!(
-//!   json_ld_element.contains(
-//!     r#""description":"Fish and chips \u003cwith mushy peas\u003e "#
-//!   ),
-//!   "JSON-LD element: {json_ld_element}",
+//!     json_ld_element.contains(
+//!         r#""description":"Candy and cupcakes \u003cwith sprinkles\u003e "#
+//!     ),
+//!     "JSON-LD element: {json_ld_element}",
 //! )
 //! ```
 
@@ -130,12 +118,7 @@ impl serde_json::ser::Formatter for HtmlSafeJsonFormatter {
     /// Writes a string fragment to the specified writer.
     ///
     /// It replaces `<`, `>`, and `&` characters with `\u003c`, `\u003e`, and
-    /// `\u0026` Unicode escape sequences respectively.
-    ///
-    /// For performance, it does this by scanning byte-wise for these three
-    /// characters and writing the string fragment in chunks. This maintains
-    /// valid UTF-8 output because these characters are all single-byte ASCII
-    /// characters and are unambiguous in a UTF-8 stream.
+    /// `\u0026` respectively.
     fn write_string_fragment<W>(&mut self, writer: &mut W, fragment: &str) -> std::io::Result<()>
     where
         W: ?Sized + ::std::io::Write,
@@ -145,16 +128,12 @@ impl serde_json::ser::Formatter for HtmlSafeJsonFormatter {
         let mut offset = 0;
         for (index, byte) in fragment.bytes().enumerate() {
             if matches!(byte, b'<' | b'>' | b'&') {
-                if index > offset {
-                    writer.write_all(fragment.as_bytes()[offset..index].as_ref())?;
-                }
+                writer.write_all(&fragment.as_bytes()[offset..index])?;
                 self.write_char_escape(writer, AsciiControl(byte))?;
                 offset = index + 1;
             }
         }
-        if fragment.len() > offset {
-            writer.write_all(fragment.as_bytes()[offset..].as_ref())?;
-        }
+        writer.write_all(&fragment.as_bytes()[offset..])?;
 
         Ok(())
     }
