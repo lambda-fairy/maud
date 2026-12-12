@@ -31,7 +31,7 @@
 //! Safely passing a value from the server into a script in the page:
 //!
 //! ```rust
-//! use maud::{Json, html};
+//! use maud::{html, json::Json};
 //! let foodstuff = "Candy & cupcakes";
 //! let rendered = html! {
 //!     script { "console.log(" (Json(foodstuff)) ")" }

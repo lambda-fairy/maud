@@ -1,6 +1,6 @@
 #![cfg(feature = "json")]
 
-use maud::{Json, html};
+use maud::{html, json::Json};
 use serde_json::{Value, json};
 
 #[test]
