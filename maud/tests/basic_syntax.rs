@@ -1,17 +1,17 @@
 use std::cell::Cell;
 
-use maud::{Template, html};
+use maud::{Html, html};
 
 #[test]
 fn literals() {
     let result = html! { "du\tcks" "-23" "3.14\n" "geese" };
-    assert_eq!(result.render_to_string(), "du\tcks-233.14\ngeese");
+    assert_eq!(result.into_string(), "du\tcks-233.14\ngeese");
 }
 
 #[test]
 fn escaping() {
     let result = html! { "<flim&flam>" };
-    assert_eq!(result.render_to_string(), "&lt;flim&amp;flam&gt;");
+    assert_eq!(result.into_string(), "&lt;flim&amp;flam&gt;");
 }
 
 #[test]
@@ -23,7 +23,7 @@ fn semicolons() {
         ;;;;;;;;;;;;;;;;;;;;;;;;
         "four";
     };
-    assert_eq!(result.render_to_string(), "onetwothreefour");
+    assert_eq!(result.into_string(), "onetwothreefour");
 }
 
 #[test]
@@ -35,14 +35,14 @@ fn blocks() {
         }
         " swans"
     };
-    assert_eq!(result.render_to_string(), "hello ducks geese swans");
+    assert_eq!(result.into_string(), "hello ducks geese swans");
 }
 
 #[test]
 fn simple_elements() {
     let result = html! { p { b { "pickle" } "barrel" i { "kumquat" } } };
     assert_eq!(
-        result.render_to_string(),
+        result.into_string(),
         "<p><b>pickle</b>barrel<i>kumquat</i></p>"
     );
 }
@@ -50,7 +50,7 @@ fn simple_elements() {
 #[test]
 fn empty_elements() {
     let result = html! { "pinkie" br; "pie" };
-    assert_eq!(result.render_to_string(), "pinkie<br>pie");
+    assert_eq!(result.into_string(), "pinkie<br>pie");
 }
 
 #[test]
@@ -62,7 +62,7 @@ fn simple_attributes() {
         }
     };
     assert_eq!(
-        result.render_to_string(),
+        result.into_string(),
         concat!(
             r#"<link rel="stylesheet" href="styles.css">"#,
             r#"<section id="midriff"><p class="hotpink">Hello!</p></section>"#
@@ -74,7 +74,7 @@ fn simple_attributes() {
 fn empty_attributes() {
     let result = html! { div readonly { input type="checkbox" checked; } };
     assert_eq!(
-        result.render_to_string(),
+        result.into_string(),
         r#"<div readonly><input type="checkbox" checked></div>"#
     );
 }
@@ -89,7 +89,7 @@ fn toggle_empty_attributes() {
         input checked[!rocks];
     };
     assert_eq!(
-        result.render_to_string(),
+        result.into_string(),
         concat!(
             r#"<input checked>"#,
             r#"<input>"#,
@@ -105,38 +105,38 @@ fn toggle_empty_attributes_braces() {
         rocks: bool,
     }
     let result = html! { input checked[Maud { rocks: true }.rocks]; };
-    assert_eq!(result.render_to_string(), "<input checked>");
+    assert_eq!(result.into_string(), "<input checked>");
 }
 
 #[test]
 fn empty_attributes_question_mark() {
     let result = html! { input checked? disabled?[true]; };
-    assert_eq!(result.render_to_string(), "<input checked disabled>");
+    assert_eq!(result.into_string(), "<input checked disabled>");
 }
 
 #[test]
 fn optional_attribute_some() {
     let result = html! { input value=[Some("value")]; };
-    assert_eq!(result.render_to_string(), r#"<input value="value">"#);
+    assert_eq!(result.into_string(), r#"<input value="value">"#);
 }
 
 #[test]
 fn optional_attribute_none() {
     let result = html! { input value=[None as Option<&str>]; };
-    assert_eq!(result.render_to_string(), "<input>");
+    assert_eq!(result.into_string(), "<input>");
 }
 
 #[test]
 fn optional_attribute_non_string_some() {
     let result = html! { input value=[Some(42)]; };
-    assert_eq!(result.render_to_string(), r#"<input value="42">"#);
+    assert_eq!(result.into_string(), r#"<input value="42">"#);
 }
 
 #[test]
 fn optional_attribute_variable() {
     let x = Some(42);
     let result = html! { input value=[x]; };
-    assert_eq!(result.render_to_string(), r#"<input value="42">"#);
+    assert_eq!(result.into_string(), r#"<input value="42">"#);
 }
 
 #[test]
@@ -148,8 +148,7 @@ fn optional_attribute_inner_value_evaluated_only_once() {
             count_ref.set(count_ref.get() + 1);
             Some("picklebarrelkumquat")
         }];
-    }
-    .render();
+    };
     assert_eq!(count.get(), 1);
 }
 
@@ -159,14 +158,14 @@ fn optional_attribute_braces() {
         cuteness: Option<i32>,
     }
     let result = html! { input value=[Pony { cuteness: Some(9000) }.cuteness]; };
-    assert_eq!(result.render_to_string(), r#"<input value="9000">"#);
+    assert_eq!(result.into_string(), r#"<input value="9000">"#);
 }
 
 #[test]
 fn colons_in_names() {
     let result = html! { pon-pon:controls-alpha { a on:click="yay()" { "Yay!" } } };
     assert_eq!(
-        result.render_to_string(),
+        result.into_string(),
         concat!(
             r#"<pon-pon:controls-alpha>"#,
             r#"<a on:click="yay()">Yay!</a>"#,
@@ -178,17 +177,14 @@ fn colons_in_names() {
 #[test]
 fn hyphens_in_element_names() {
     let result = html! { custom-element {} };
-    assert_eq!(
-        result.render_to_string(),
-        "<custom-element></custom-element>"
-    );
+    assert_eq!(result.into_string(), "<custom-element></custom-element>");
 }
 
 #[test]
 fn hyphens_in_attribute_names() {
     let result = html! { this sentence-is="false" of-course {} };
     assert_eq!(
-        result.render_to_string(),
+        result.into_string(),
         r#"<this sentence-is="false" of-course></this>"#
     );
 }
@@ -197,7 +193,7 @@ fn hyphens_in_attribute_names() {
 fn string_literals_in_attribute_names() {
     let result = html! { this "@sentence:-is.not"="false" of-course {} };
     assert_eq!(
-        result.render_to_string(),
+        result.into_string(),
         r#"<this @sentence:-is.not="false" of-course></this>"#
     );
 }
@@ -206,7 +202,7 @@ fn string_literals_in_attribute_names() {
 fn raw_string_literals_in_attribute_names() {
     let result = html! { this r#"@sentence:-is.not"#="false" of-course {} };
     assert_eq!(
-        result.render_to_string(),
+        result.into_string(),
         r#"<this @sentence:-is.not="false" of-course></this>"#
     );
 }
@@ -215,7 +211,7 @@ fn raw_string_literals_in_attribute_names() {
 fn other_literals_in_attribute_names() {
     let result = html! { this r#"raw_string"#="false" 123="123" 123usize "2.5" true of-course {} };
     assert_eq!(
-        result.render_to_string(),
+        result.into_string(),
         r#"<this raw_string="false" 123="123" 123usize 2.5 true of-course></this>"#
     );
 }
@@ -224,7 +220,7 @@ fn other_literals_in_attribute_names() {
 fn idents_and_literals_in_names() {
     let result = html! { custom:element-001 test:123-"test"="123" .m-2.p-2 {} };
     assert_eq!(
-        result.render_to_string(),
+        result.into_string(),
         r#"<custom:element-001 class="m-2 p-2" test:123-test="123"></custom:element-001>"#
     );
 }
@@ -233,7 +229,7 @@ fn idents_and_literals_in_names() {
 fn class_shorthand() {
     let result = html! { p { "Hi, " span.name { "Lyra" } "!" } };
     assert_eq!(
-        result.render_to_string(),
+        result.into_string(),
         r#"<p>Hi, <span class="name">Lyra</span>!</p>"#
     );
 }
@@ -242,7 +238,7 @@ fn class_shorthand() {
 fn class_shorthand_with_space() {
     let result = html! { p { "Hi, " span .name { "Lyra" } "!" } };
     assert_eq!(
-        result.render_to_string(),
+        result.into_string(),
         r#"<p>Hi, <span class="name">Lyra</span>!</p>"#
     );
 }
@@ -251,7 +247,7 @@ fn class_shorthand_with_space() {
 fn classes_shorthand() {
     let result = html! { p { "Hi, " span.name.here { "Lyra" } "!" } };
     assert_eq!(
-        result.render_to_string(),
+        result.into_string(),
         r#"<p>Hi, <span class="name here">Lyra</span>!</p>"#
     );
 }
@@ -260,7 +256,7 @@ fn classes_shorthand() {
 fn hyphens_in_class_names() {
     let result = html! { p.rocks-these.are--my--rocks { "yes" } };
     assert_eq!(
-        result.render_to_string(),
+        result.into_string(),
         r#"<p class="rocks-these are--my--rocks">yes</p>"#
     );
 }
@@ -269,30 +265,30 @@ fn hyphens_in_class_names() {
 fn class_string() {
     let result = html! { h1."pinkie-123" { "Pinkie Pie" } };
     assert_eq!(
-        result.render_to_string(),
+        result.into_string(),
         r#"<h1 class="pinkie-123">Pinkie Pie</h1>"#
     );
 }
 
 #[test]
 fn toggle_classes() {
-    fn test(is_cupcake: bool, is_muffin: bool) -> impl Template {
+    fn test(is_cupcake: bool, is_muffin: bool) -> Html {
         html!(p.cupcake[is_cupcake].muffin[is_muffin] { "Testing!" })
     }
     assert_eq!(
-        test(true, true).render_to_string(),
+        test(true, true).into_string(),
         r#"<p class="cupcake muffin">Testing!</p>"#
     );
     assert_eq!(
-        test(false, true).render_to_string(),
+        test(false, true).into_string(),
         r#"<p class=" muffin">Testing!</p>"#
     );
     assert_eq!(
-        test(true, false).render_to_string(),
+        test(true, false).into_string(),
         r#"<p class="cupcake">Testing!</p>"#
     );
     assert_eq!(
-        test(false, false).render_to_string(),
+        test(false, false).into_string(),
         r#"<p class="">Testing!</p>"#
     );
 }
@@ -303,10 +299,7 @@ fn toggle_classes_braces() {
         rocks: bool,
     }
     let result = html! { p.rocks[Maud { rocks: true }.rocks] { "Awesome!" } };
-    assert_eq!(
-        result.render_to_string(),
-        r#"<p class="rocks">Awesome!</p>"#
-    );
+    assert_eq!(result.into_string(), r#"<p class="rocks">Awesome!</p>"#);
 }
 
 #[test]
@@ -314,23 +307,20 @@ fn toggle_classes_string() {
     let is_cupcake = true;
     let is_muffin = false;
     let result = html! { p."cupcake"[is_cupcake]."is_muffin"[is_muffin] { "Testing!" } };
-    assert_eq!(
-        result.render_to_string(),
-        r#"<p class="cupcake">Testing!</p>"#
-    );
+    assert_eq!(result.into_string(), r#"<p class="cupcake">Testing!</p>"#);
 }
 
 #[test]
 fn mixed_classes() {
-    fn test(is_muffin: bool) -> impl Template {
+    fn test(is_muffin: bool) -> Html {
         html!(p.cupcake.muffin[is_muffin].lamington { "Testing!" })
     }
     assert_eq!(
-        test(true).render_to_string(),
+        test(true).into_string(),
         r#"<p class="cupcake lamington muffin">Testing!</p>"#
     );
     assert_eq!(
-        test(false).render_to_string(),
+        test(false).into_string(),
         r#"<p class="cupcake lamington">Testing!</p>"#
     );
 }
@@ -339,7 +329,7 @@ fn mixed_classes() {
 fn id_shorthand() {
     let result = html! { p { "Hi, " span #thing { "Lyra" } "!" } };
     assert_eq!(
-        result.render_to_string(),
+        result.into_string(),
         r#"<p>Hi, <span id="thing">Lyra</span>!</p>"#
     );
 }
@@ -348,7 +338,7 @@ fn id_shorthand() {
 fn id_string() {
     let result = html! { h1 # "pinkie-123" { "Pinkie Pie" } };
     assert_eq!(
-        result.render_to_string(),
+        result.into_string(),
         r#"<h1 id="pinkie-123">Pinkie Pie</h1>"#
     );
 }
@@ -357,7 +347,7 @@ fn id_string() {
 fn classes_attrs_ids_mixed_up() {
     let result = html! { p { "Hi, " span.name.here lang="en" #thing { "Lyra" } "!" } };
     assert_eq!(
-        result.render_to_string(),
+        result.into_string(),
         r#"<p>Hi, <span class="name here" id="thing" lang="en">Lyra</span>!</p>"#
     );
 }
@@ -365,23 +355,20 @@ fn classes_attrs_ids_mixed_up() {
 #[test]
 fn div_shorthand_class() {
     let result = html! { .awesome-class {} };
-    assert_eq!(
-        result.render_to_string(),
-        r#"<div class="awesome-class"></div>"#
-    );
+    assert_eq!(result.into_string(), r#"<div class="awesome-class"></div>"#);
 }
 
 #[test]
 fn div_shorthand_id() {
     let result = html! { #unique-id {} };
-    assert_eq!(result.render_to_string(), r#"<div id="unique-id"></div>"#);
+    assert_eq!(result.into_string(), r#"<div id="unique-id"></div>"#);
 }
 
 #[test]
 fn div_shorthand_class_with_attrs() {
     let result = html! { .awesome-class contenteditable dir="rtl" #unique-id {} };
     assert_eq!(
-        result.render_to_string(),
+        result.into_string(),
         r#"<div class="awesome-class" id="unique-id" contenteditable dir="rtl"></div>"#
     );
 }
@@ -390,7 +377,7 @@ fn div_shorthand_class_with_attrs() {
 fn div_shorthand_id_with_attrs() {
     let result = html! { #unique-id contenteditable dir="rtl" .awesome-class {} };
     assert_eq!(
-        result.render_to_string(),
+        result.into_string(),
         r#"<div class="awesome-class" id="unique-id" contenteditable dir="rtl"></div>"#
     );
 }

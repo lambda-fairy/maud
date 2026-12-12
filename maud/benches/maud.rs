@@ -50,6 +50,5 @@ fn render_template(b: &mut test::Bencher) {
                 }
             }
         }
-        .render()
     });
 }

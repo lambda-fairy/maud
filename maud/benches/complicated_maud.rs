@@ -4,7 +4,7 @@ extern crate test;
 
 use std::fmt::Display;
 
-use maud::{Template, html};
+use maud::{Html, html};
 
 #[derive(Debug)]
 struct Entry {
@@ -61,7 +61,7 @@ mod btn {
     }
 }
 
-fn layout(title: impl Display, inner: impl Template) -> impl Template {
+fn layout(title: impl Display, inner: Html) -> Html {
     html! {
         html {
             head {
@@ -113,6 +113,5 @@ fn render_complicated_template(b: &mut test::Bencher) {
                 }
             },
         )
-        .render()
     });
 }

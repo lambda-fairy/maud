@@ -11,7 +11,7 @@ fn issue_21() {
         }};
     }
 
-    assert_eq!(greet!().render_to_string(), "<p>Hello, Pinkie Pie!</p>");
+    assert_eq!(greet!().into_string(), "<p>Hello, Pinkie Pie!</p>");
 }
 
 #[test]
@@ -25,7 +25,7 @@ fn issue_21_2() {
     }
 
     assert_eq!(
-        greet!("Pinkie Pie").render_to_string(),
+        greet!("Pinkie Pie").into_string(),
         "<p>Hello, Pinkie Pie!</p>"
     );
 }
@@ -40,7 +40,7 @@ fn issue_23() {
 
     let name = "Lyra";
     let result = wrapper!(p { "Hi, " (name) "!" });
-    assert_eq!(result.render_to_string(), "<p>Hi, Lyra!</p>");
+    assert_eq!(result.into_string(), "<p>Hi, Lyra!</p>");
 }
 
 #[test]
@@ -53,7 +53,7 @@ fn issue_97() {
         }
     }
 
-    assert_eq!(html! { (Pinkie) }.render_to_string(), "42");
+    assert_eq!(html! { (Pinkie) }.into_string(), "42");
 }
 
 #[test]
@@ -67,20 +67,11 @@ fn only_display() {
         }
     }
 
-    assert_eq!(html! { (OnlyDisplay) }.render_to_string(), "&lt;hello&gt;");
-    assert_eq!(html! { (&OnlyDisplay) }.render_to_string(), "&lt;hello&gt;");
-    assert_eq!(
-        html! { (&&OnlyDisplay) }.render_to_string(),
-        "&lt;hello&gt;"
-    );
-    assert_eq!(
-        html! { (&&&OnlyDisplay) }.render_to_string(),
-        "&lt;hello&gt;"
-    );
-    assert_eq!(
-        html! { (&&&&OnlyDisplay) }.render_to_string(),
-        "&lt;hello&gt;"
-    );
+    assert_eq!(html! { (OnlyDisplay) }.into_string(), "&lt;hello&gt;");
+    assert_eq!(html! { (&OnlyDisplay) }.into_string(), "&lt;hello&gt;");
+    assert_eq!(html! { (&&OnlyDisplay) }.into_string(), "&lt;hello&gt;");
+    assert_eq!(html! { (&&&OnlyDisplay) }.into_string(), "&lt;hello&gt;");
+    assert_eq!(html! { (&&&&OnlyDisplay) }.into_string(), "&lt;hello&gt;");
 }
 
 #[test]
@@ -100,23 +91,14 @@ fn prefer_render_over_display() {
         }
     }
 
-    assert_eq!(html! { (RenderAndDisplay) }.render_to_string(), "<render>");
-    assert_eq!(html! { (&RenderAndDisplay) }.render_to_string(), "<render>");
-    assert_eq!(
-        html! { (&&RenderAndDisplay) }.render_to_string(),
-        "<render>"
-    );
-    assert_eq!(
-        html! { (&&&RenderAndDisplay) }.render_to_string(),
-        "<render>"
-    );
-    assert_eq!(
-        html! { (&&&&RenderAndDisplay) }.render_to_string(),
-        "<render>"
-    );
+    assert_eq!(html! { (RenderAndDisplay) }.into_string(), "<render>");
+    assert_eq!(html! { (&RenderAndDisplay) }.into_string(), "<render>");
+    assert_eq!(html! { (&&RenderAndDisplay) }.into_string(), "<render>");
+    assert_eq!(html! { (&&&RenderAndDisplay) }.into_string(), "<render>");
+    assert_eq!(html! { (&&&&RenderAndDisplay) }.into_string(), "<render>");
 
     assert_eq!(
-        html! { (maud::display(RenderAndDisplay)) }.render_to_string(),
+        html! { (maud::display(RenderAndDisplay)) }.into_string(),
         "&lt;display&gt;"
     );
 }
@@ -129,5 +111,5 @@ fn default() {
 #[test]
 fn render_arc() {
     let arc = std::sync::Arc::new("foo");
-    assert_eq!(html! { (arc) }.render_to_string(), "foo");
+    assert_eq!(html! { (arc) }.into_string(), "foo");
 }

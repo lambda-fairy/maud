@@ -41,7 +41,7 @@
 //! };
 //! assert_eq!(
 //!     r#"<script>console.log("Candy \u0026 cupcakes")</script>"#,
-//!     rendered.render_to_string(),
+//!     rendered.into_string(),
 //! );
 //! ```
 //!
@@ -60,7 +60,7 @@
 //! });
 //! let json_ld_element = html! {
 //!     script type="application/ld+json" { (json_ld_value) }
-//! }.render_to_string();
+//! }.into_string();
 //! assert!(
 //!     json_ld_element.contains(
 //!         r#""description":"Candy and cupcakes \u003cwith sprinkles\u003e "#

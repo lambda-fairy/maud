@@ -83,7 +83,6 @@ pub fn main<'a>(
             }
         }
     }
-    .render()
 }
 
 struct Comrak<'a>(&'a AstNode<'a>);
