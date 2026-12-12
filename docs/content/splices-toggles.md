@@ -97,13 +97,15 @@ To insert already-safe HTML without escaping, use [`Html::from_already_escaped`]
 See the [traits](render-trait.md) section for details.
 
 ```rust
-use maud::{Html, html};
+use maud::Html;
 let post = "<p>Pre-escaped</p>";
-let _ = html! {
+# let _ = maud::
+html! {
     h1 { "My super duper blog post" }
     // XSS-SAFETY: This hardcoded HTML contains no user input.
     (Html::from_already_escaped_const(post))
-};
+}
+# ;
 ```
 
 [ToHtml]: https://docs.rs/maud/*/maud/trait.ToHtml.html
