@@ -3,13 +3,13 @@ use maud::{Html, html};
 #[test]
 fn literals() {
     let result = html! { ("<pinkie>") };
-    assert_eq!(result.render().into_string(), "&lt;pinkie&gt;");
+    assert_eq!(result.render_to_string(), "&lt;pinkie&gt;");
 }
 
 #[test]
 fn raw_literals() {
     let result = html! { (Html::from_already_escaped_const("<pinkie>")) };
-    assert_eq!(result.render().into_string(), "<pinkie>");
+    assert_eq!(result.render_to_string(), "<pinkie>");
 }
 
 #[test]
@@ -23,7 +23,7 @@ fn blocks() {
             result
         })
     };
-    assert_eq!(result.render().into_string(), "3628800");
+    assert_eq!(result.render_to_string(), "3628800");
 }
 
 #[test]
@@ -31,7 +31,7 @@ fn attributes() {
     let alt = "Pinkie Pie";
     let result = html! { img src="pinkie.jpg" alt=(alt); };
     assert_eq!(
-        result.render().into_string(),
+        result.render_to_string(),
         r#"<img src="pinkie.jpg" alt="Pinkie Pie">"#
     );
 }
@@ -40,10 +40,7 @@ fn attributes() {
 fn class_shorthand() {
     let pinkie_class = "pinkie";
     let result = html! { p.(pinkie_class) { "Fun!" } };
-    assert_eq!(
-        result.render().into_string(),
-        r#"<p class="pinkie">Fun!</p>"#
-    );
+    assert_eq!(result.render_to_string(), r#"<p class="pinkie">Fun!</p>"#);
 }
 
 #[test]
@@ -51,7 +48,7 @@ fn class_shorthand_block() {
     let class_prefix = "pinkie-";
     let result = html! { p.{ (class_prefix) "123" } { "Fun!" } };
     assert_eq!(
-        result.render().into_string(),
+        result.render_to_string(),
         r#"<p class="pinkie-123">Fun!</p>"#
     );
 }
@@ -60,7 +57,7 @@ fn class_shorthand_block() {
 fn id_shorthand() {
     let pinkie_id = "pinkie";
     let result = html! { p #(pinkie_id) { "Fun!" } };
-    assert_eq!(result.render().into_string(), r#"<p id="pinkie">Fun!</p>"#);
+    assert_eq!(result.render_to_string(), r#"<p id="pinkie">Fun!</p>"#);
 }
 
 static BEST_PONY: &str = "Pinkie Pie";
@@ -68,14 +65,14 @@ static BEST_PONY: &str = "Pinkie Pie";
 #[test]
 fn statics() {
     let result = html! { (BEST_PONY) };
-    assert_eq!(result.render().into_string(), "Pinkie Pie");
+    assert_eq!(result.render_to_string(), "Pinkie Pie");
 }
 
 #[test]
 fn locals() {
     let best_pony = "Pinkie Pie";
     let result = html! { (best_pony) };
-    assert_eq!(result.render().into_string(), "Pinkie Pie");
+    assert_eq!(result.render_to_string(), "Pinkie Pie");
 }
 
 /// An example struct, for testing purposes only
@@ -102,14 +99,14 @@ fn structs() {
     let result = html! {
         "Name: " (pinkie.name) ". Rating: " (pinkie.repugnance())
     };
-    assert_eq!(result.render().into_string(), "Name: Pinkie Pie. Rating: 1");
+    assert_eq!(result.render_to_string(), "Name: Pinkie Pie. Rating: 1");
 }
 
 #[test]
 fn tuple_accessors() {
     let a = ("ducks", "geese");
     let result = html! { (a.0) };
-    assert_eq!(result.render().into_string(), "ducks");
+    assert_eq!(result.render_to_string(), "ducks");
 }
 
 #[test]
@@ -120,18 +117,18 @@ fn splice_with_path() {
         }
     }
     let result = html! { (inner::name()) };
-    assert_eq!(result.render().into_string(), "Maud");
+    assert_eq!(result.render_to_string(), "Maud");
 }
 
 #[test]
 fn nested_macro_invocation() {
     let best_pony = "Pinkie Pie";
     let result = html! { (format!("{best_pony} is best pony")) };
-    assert_eq!(result.render().into_string(), "Pinkie Pie is best pony");
+    assert_eq!(result.render_to_string(), "Pinkie Pie is best pony");
 }
 
 #[test]
 fn expression_grouping() {
     let result = html! { (1 + 1) };
-    assert_eq!(result.render().into_string(), "2");
+    assert_eq!(result.render_to_string(), "2");
 }

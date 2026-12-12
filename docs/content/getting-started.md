@@ -26,13 +26,13 @@ fn main() {
     let template = html! {
         p { "Hi, " (name) "!" }
     };
-    println!("{}", template.render().into_string());
+    println!("{}", template.render_to_string());
 }
 ```
 
 `html!` takes a single argument: a template using Maud's custom syntax.
 This call returns a value that implements [`Template`][Template].
-Call `.render()` to render it to [`Html`][Html], which can then be converted to a `String` using `.into_string()`.
+Call `.render_to_string()` to render it to a `String`.
 
 [Html]: https://docs.rs/maud/*/maud/struct.Html.html
 [Template]: https://docs.rs/maud/*/maud/trait.Template.html

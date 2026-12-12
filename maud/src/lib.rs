@@ -17,7 +17,7 @@ use core::fmt::{self, Arguments, Display, Write};
 /// Creates an HTML template using Maud syntax.
 ///
 /// The resulting value implements [`Template`], which can be rendered to HTML
-/// using [`Template::render`].
+/// using [`Template::render`] or [`Template::render_to_string`].
 ///
 /// See the [book] for a general guide on using this macro.
 ///
@@ -32,7 +32,7 @@ use core::fmt::{self, Arguments, Display, Write};
 /// let template = html! {
 ///     p { "Hi, " (name) "!" }
 /// };
-/// assert_eq!(template.render().into_string(), "<p>Hi, Lyra!</p>");
+/// assert_eq!(template.render_to_string(), "<p>Hi, Lyra!</p>");
 /// ```
 pub use maud_macros::html;
 
@@ -49,22 +49,13 @@ pub mod json;
 pub trait Template: ToHtml {
     /// Renders the template to HTML.
     fn render(&self) -> Html;
-}
 
-/// Represents the context for rendering an HTML template.
-///
-/// This wraps a `String` buffer and ensures that data written to it is HTML
-/// escaped.
-///
-/// Most of the time, you won't need to create a `Context` directly. Instead,
-/// use the [`html!`] macro and call [`Template::render`] to render the result.
-pub struct Context {
-    buffer: String,
-}
+    /// Renders the template to an HTML string.
+    fn render_to_string(&self) -> String {
+        self.render().into_string()
+    }
 
-impl Context {
-    /// Runs a closure with a new `Context`, reusing the storage from the given
-    /// buffer.
+    /// Renders the template to HTML, reusing the storage from the given buffer.
     ///
     /// Any existing data in the buffer is discarded; only the capacity is
     /// preserved. This is useful for reusing a buffer across multiple
@@ -72,14 +63,27 @@ impl Context {
     ///
     /// **This is a niche method.** If you don't need the flexibility, use
     /// [`Template::render`] instead.
-    pub fn render_with_buffer(mut buffer: String, action: impl FnOnce(&mut Context)) -> Html {
+    fn render_with_buffer(&self, mut buffer: String) -> Html {
         buffer.clear();
         let mut context = Context { buffer };
-        action(&mut context);
+        self.append_html_to(&mut context);
         // XSS-SAFETY: `Context` ensures that all data written to it is escaped for HTML.
         Html::from_already_escaped(context.buffer)
     }
+}
 
+/// Represents the context for rendering an HTML template.
+///
+/// This wraps a `String` buffer and ensures that data written to it is HTML
+/// escaped.
+///
+/// There's no public way to create a `Context` directly. Instead, use the
+/// [`html!`] macro and call [`Template::render`] to render the result.
+pub struct Context {
+    buffer: String,
+}
+
+impl Context {
     /// Runs a closure with a new `Context`, using a new buffer with the given
     /// capacity.
     ///
@@ -254,7 +258,7 @@ impl_to_html_with_itoa! {
 ///     (maud::display(ip_address))
 /// };
 ///
-/// assert_eq!(html.render().into_string(), "My IP address is: 127.0.0.1");
+/// assert_eq!(html.render_to_string(), "My IP address is: 127.0.0.1");
 /// ```
 pub fn display(value: impl Display) -> impl ToHtml {
     struct DisplayWrapper<T>(T);
@@ -517,33 +521,41 @@ mod salvo_support {
 #[doc(hidden)]
 pub mod macro_private {
     use crate::{Context, Html, Template, ToHtml, display};
+    use alloc::string::String;
     use core::fmt::Display;
 
-    pub struct SomeTemplate<F> {
+    pub struct TemplateFn<F> {
         pub size_hint: usize,
         pub closure: F,
     }
 
-    impl<F: Fn(&mut Context)> ToHtml for SomeTemplate<F> {
+    impl<F: Fn(&mut Context)> ToHtml for TemplateFn<F> {
         fn append_html_to(&self, context: &mut Context) {
             (self.closure)(context);
         }
     }
 
-    impl<F: Fn(&mut Context)> Template for SomeTemplate<F> {
+    impl<F: Fn(&mut Context)> Template for TemplateFn<F> {
         fn render(&self) -> Html {
             Context::render_with_capacity(self.size_hint, |context| (self.closure)(context))
         }
     }
 
-    impl<F: Fn(&mut Context)> SomeTemplate<F> {
-        pub fn new(size_hint: usize, closure: F) -> SomeTemplate<F> {
+    impl<F: Fn(&mut Context)> TemplateFn<F> {
+        pub fn new(size_hint: usize, closure: F) -> TemplateFn<F> {
             Self { size_hint, closure }
         }
 
-        // Re-declare as inherent method so that it can be called without importing `Template`.
+        // Re-declare as inherent methods so they can be called without
+        // importing `Template`
         pub fn render(&self) -> Html {
             <Self as Template>::render(self)
+        }
+        pub fn render_to_string(&self) -> String {
+            <Self as Template>::render_to_string(self)
+        }
+        pub fn render_with_buffer(&self, buffer: String) -> Html {
+            <Self as Template>::render_with_buffer(self, buffer)
         }
     }
 
