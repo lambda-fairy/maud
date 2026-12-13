@@ -27,9 +27,9 @@ pub fn html(input: proc_macro::TokenStream) -> proc_macro::TokenStream {
 
     quote! {{
         extern crate maud;
-        let mut #output_ident = maud::macro_private::context_new(#size_hint);
+        let mut #output_ident = maud::macro_private::output_new(#size_hint);
         #expanded
-        maud::macro_private::context_finish(#output_ident)
+        maud::macro_private::output_finish(#output_ident)
     }}
     .into()
 }
@@ -40,7 +40,7 @@ pub fn html_lazy(input: proc_macro::TokenStream) -> proc_macro::TokenStream {
     let expanded = expand(input.into(), output_ident.clone());
     quote! {{
         extern crate maud;
-        maud::macro_private::html_lazy_new(move |mut #output_ident: &mut maud::Context| #expanded)
+        maud::macro_private::html_lazy_new(move |mut #output_ident: &mut maud::Output| #expanded)
     }}
     .into()
 }

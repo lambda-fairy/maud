@@ -13,7 +13,7 @@ struct Entry {
 }
 
 mod btn {
-    use maud::{Context, ToHtml, html_lazy};
+    use maud::{Output, ToHtml, html_lazy};
 
     #[derive(Copy, Clone)]
     pub enum RequestMethod {
@@ -44,13 +44,13 @@ mod btn {
     }
 
     impl ToHtml for Button<'_> {
-        fn append_html_to(&self, context: &mut Context) {
+        fn append_html_to(&self, output: &mut Output) {
             match self.req_meth {
                 RequestMethod::Get => {
-                    context.push(html_lazy! { a.btn href=(self.path) { (self.label) } });
+                    output.push(html_lazy! { a.btn href=(self.path) { (self.label) } });
                 }
                 RequestMethod::Post => {
-                    context.push(html_lazy! {
+                    output.push(html_lazy! {
                         form method="POST" action=(self.path) {
                             input.btn type="submit" value=(self.label);
                         }

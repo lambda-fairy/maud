@@ -1,5 +1,5 @@
 use comrak::nodes::AstNode;
-use maud::{html, Context, Html, ToHtml, DOCTYPE};
+use maud::{html, Html, Output, ToHtml, DOCTYPE};
 use std::str;
 
 use crate::{
@@ -88,7 +88,7 @@ pub fn main<'a>(
 struct Comrak<'a>(&'a AstNode<'a>);
 
 impl ToHtml for Comrak<'_> {
-    fn append_html_to(&self, context: &mut Context) {
+    fn append_html_to(&self, output: &mut Output) {
         let mut buffer = String::new();
         let highlighter = Highlighter::get();
         comrak::format_html_with_plugins(
@@ -99,7 +99,7 @@ impl ToHtml for Comrak<'_> {
         )
         .unwrap();
         // XSS-SAFETY: The Markdown pages are trusted, repository-controlled content.
-        context.push_already_escaped(&buffer);
+        output.push_already_escaped(&buffer);
     }
 }
 
@@ -108,7 +108,7 @@ impl ToHtml for Comrak<'_> {
 struct ComrakRemovePTags<'a>(&'a AstNode<'a>);
 
 impl ToHtml for ComrakRemovePTags<'_> {
-    fn append_html_to(&self, context: &mut Context) {
+    fn append_html_to(&self, output: &mut Output) {
         let mut buffer = String::new();
         let highlighter = Highlighter::get();
         comrak::format_html_with_plugins(
@@ -120,16 +120,16 @@ impl ToHtml for ComrakRemovePTags<'_> {
         .unwrap();
         assert!(buffer.starts_with("<p>") && buffer.ends_with("</p>\n"));
         // XSS-SAFETY: The Markdown pages are trusted, repository-controlled content.
-        context.push_already_escaped(buffer.trim_start_matches("<p>").trim_end_matches("</p>\n"));
+        output.push_already_escaped(buffer.trim_start_matches("<p>").trim_end_matches("</p>\n"));
     }
 }
 
 struct ComrakText<'a>(&'a AstNode<'a>);
 
 impl ToHtml for ComrakText<'_> {
-    fn append_html_to(&self, context: &mut Context) {
+    fn append_html_to(&self, output: &mut Output) {
         let mut buffer = String::new();
         comrak::format_commonmark(self.0, &default_comrak_options(), &mut buffer).unwrap();
-        context.push(&buffer);
+        output.push(&buffer);
     }
 }

@@ -1,4 +1,4 @@
-use maud::{Context, Html, ToHtml, html, html_lazy};
+use maud::{Html, Output, ToHtml, html, html_lazy};
 use std::cell::Cell;
 
 #[test]
@@ -58,9 +58,9 @@ fn html_lazy_defers_rendering() {
 fn issue_97() {
     struct Pinkie;
     impl ToHtml for Pinkie {
-        fn append_html_to(&self, context: &mut Context) {
+        fn append_html_to(&self, output: &mut Output) {
             let x = 42;
-            html! { (x) }.append_html_to(context);
+            html! { (x) }.append_html_to(output);
         }
     }
 
@@ -96,9 +96,9 @@ fn prefer_render_over_display() {
         }
     }
     impl ToHtml for RenderAndDisplay {
-        fn append_html_to(&self, context: &mut Context) {
+        fn append_html_to(&self, output: &mut Output) {
             // XSS-SAFETY: Bypassing escaping for testing purposes.
-            context.push_already_escaped("<render>");
+            output.push_already_escaped("<render>");
         }
     }
 

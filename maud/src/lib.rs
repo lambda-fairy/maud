@@ -36,7 +36,7 @@ pub use maud_macros::html;
 /// Constructs an [`HtmlLazy`] fragment using Maud syntax.
 ///
 /// Unlike [`html!`], this macro defers rendering until the fragment is appended
-/// to a [`Context`]. It writes directly into that context's buffer instead of
+/// to an [`Output`]. It writes directly into the output buffer instead of
 /// allocating an intermediate `String`. This can avoid repeated allocations
 /// when composing many nested templates.
 ///
@@ -67,31 +67,31 @@ extern crate std;
 #[cfg(feature = "json")]
 pub mod json;
 
-/// Represents the context for rendering an HTML template.
+/// Captures rendered HTML output.
 ///
 /// This wraps a `String` buffer and ensures that data written to it is HTML
 /// escaped.
 ///
-/// There's no public way to create a `Context` directly. Instead, use the
-/// [`html!`] macro which creates a `Context` internally.
-pub struct Context {
+/// There's no public way to create an `Output` directly. Instead, use the
+/// [`html!`] macro, which creates one internally.
+pub struct Output {
     buffer: String,
 }
 
-impl Context {
-    /// Appends a value to the `Context`, escaping it for HTML.
+impl Output {
+    /// Appends a value to the `Output`, escaping it for HTML.
     pub fn push(&mut self, value: impl ToHtml) {
         value.append_html_to(self);
     }
 
-    /// Appends a string to the `Context`, escaping it for HTML.
+    /// Appends a string to the `Output`, escaping it for HTML.
     ///
-    /// This is private as users can call [`Context::push`] instead.
+    /// This is private as users can call [`Output::push`] instead.
     fn push_text(&mut self, s: &str) {
         escape::escape_to_string(s, &mut self.buffer);
     }
 
-    /// Appends a string to the `Context` without escaping it.
+    /// Appends a string to the `Output` without escaping it.
     ///
     /// It's recommended to add an `// XSS-SAFETY:` comment that explains why
     /// the string is safe to insert without escaping.
@@ -99,11 +99,11 @@ impl Context {
     /// # Example
     ///
     /// ```
-    /// use maud::Context;
+    /// use maud::Output;
     ///
-    /// fn hello(context: &mut Context) {
+    /// fn hello(output: &mut Output) {
     ///     // XSS-SAFETY: This string is hardcoded and does not contain any user input.
-    ///     context.push_already_escaped("<p>Hello, Pinkie Pie.</p>");
+    ///     output.push_already_escaped("<p>Hello, Pinkie Pie.</p>");
     /// }
     /// ```
     pub fn push_already_escaped(&mut self, s: &str) {
@@ -111,7 +111,7 @@ impl Context {
     }
 }
 
-impl fmt::Write for Context {
+impl fmt::Write for Output {
     fn write_str(&mut self, s: &str) -> fmt::Result {
         self.push_text(s);
         Ok(())
@@ -123,14 +123,14 @@ impl fmt::Write for Context {
 /// # Example
 ///
 /// ```rust
-/// use maud::{Context, ToHtml, html};
+/// use maud::{Output, ToHtml, html};
 ///
 /// /// Provides a shorthand for linking to a CSS stylesheet.
 /// pub struct Stylesheet(&'static str);
 ///
 /// impl ToHtml for Stylesheet {
-///     fn append_html_to(&self, context: &mut Context) {
-///         context.push(html! {
+///     fn append_html_to(&self, output: &mut Output) {
+///         output.push(html! {
 ///             link rel="stylesheet" type="text/css" href=(self.0);
 ///         });
 ///     }
@@ -138,16 +138,16 @@ impl fmt::Write for Context {
 /// ```
 pub trait ToHtml {
     /// Appends an HTML representation of `self` to the given buffer.
-    fn append_html_to(&self, context: &mut Context);
+    fn append_html_to(&self, output: &mut Output);
 
     /// Renders `self` to HTML.
     fn to_html(&self) -> Html {
-        let mut context = Context {
+        let mut output = Output {
             buffer: String::new(),
         };
-        self.append_html_to(&mut context);
-        // XSS-SAFETY: `Context` ensures that all data written to it is escaped for HTML.
-        Html::from_already_escaped(context.buffer)
+        self.append_html_to(&mut output);
+        // XSS-SAFETY: `Output` ensures that all data written to it is escaped for HTML.
+        Html::from_already_escaped(output.buffer)
     }
 
     /// Renders `self` to HTML, reusing the storage from the given buffer.
@@ -160,59 +160,59 @@ pub trait ToHtml {
     /// [`ToHtml::to_html`] instead.
     fn to_html_with_buffer(&self, mut buffer: String) -> Html {
         buffer.clear();
-        let mut context = Context { buffer };
-        self.append_html_to(&mut context);
-        // XSS-SAFETY: `Context` ensures that all data written to it is escaped for HTML.
-        Html::from_already_escaped(context.buffer)
+        let mut output = Output { buffer };
+        self.append_html_to(&mut output);
+        // XSS-SAFETY: `Output` ensures that all data written to it is escaped for HTML.
+        Html::from_already_escaped(output.buffer)
     }
 }
 
 impl ToHtml for str {
-    fn append_html_to(&self, context: &mut Context) {
-        context.push_text(self);
+    fn append_html_to(&self, output: &mut Output) {
+        output.push_text(self);
     }
 }
 
 impl ToHtml for String {
-    fn append_html_to(&self, context: &mut Context) {
-        context.push_text(self);
+    fn append_html_to(&self, output: &mut Output) {
+        output.push_text(self);
     }
 }
 
 impl ToHtml for Cow<'_, str> {
-    fn append_html_to(&self, context: &mut Context) {
-        context.push_text(self);
+    fn append_html_to(&self, output: &mut Output) {
+        output.push_text(self);
     }
 }
 
 impl ToHtml for Arguments<'_> {
-    fn append_html_to(&self, context: &mut Context) {
-        let _ = context.write_fmt(*self);
+    fn append_html_to(&self, output: &mut Output) {
+        let _ = output.write_fmt(*self);
     }
 }
 
 impl<T: ToHtml + ?Sized> ToHtml for &T {
-    fn append_html_to(&self, context: &mut Context) {
-        T::append_html_to(self, context);
+    fn append_html_to(&self, output: &mut Output) {
+        T::append_html_to(self, output);
     }
 }
 
 impl<T: ToHtml + ?Sized> ToHtml for &mut T {
-    fn append_html_to(&self, context: &mut Context) {
-        T::append_html_to(self, context);
+    fn append_html_to(&self, output: &mut Output) {
+        T::append_html_to(self, output);
     }
 }
 
 impl<T: ToHtml + ?Sized> ToHtml for Box<T> {
-    fn append_html_to(&self, context: &mut Context) {
-        T::append_html_to(self, context);
+    fn append_html_to(&self, output: &mut Output) {
+        T::append_html_to(self, output);
     }
 }
 
 #[cfg(target_has_atomic = "ptr")]
 impl<T: ToHtml + ?Sized> ToHtml for alloc::sync::Arc<T> {
-    fn append_html_to(&self, context: &mut Context) {
-        T::append_html_to(self, context);
+    fn append_html_to(&self, output: &mut Output) {
+        T::append_html_to(self, output);
     }
 }
 
@@ -220,8 +220,8 @@ macro_rules! impl_to_html_with_display {
     ($($ty:ty)*) => {
         $(
             impl ToHtml for $ty {
-                fn append_html_to(&self, context: &mut Context) {
-                    format_args!("{self}").append_html_to(context);
+                fn append_html_to(&self, output: &mut Output) {
+                    format_args!("{self}").append_html_to(output);
                 }
             }
         )*
@@ -236,10 +236,10 @@ macro_rules! impl_to_html_with_itoa {
     ($($ty:ty)*) => {
         $(
             impl ToHtml for $ty {
-                fn append_html_to(&self, context: &mut Context) {
+                fn append_html_to(&self, output: &mut Output) {
                     // XSS-SAFETY: `itoa` is guaranteed to produce ASCII digits
                     // and hyphens which do not need escaping.
-                    context.push_already_escaped(itoa::Buffer::new().format(*self));
+                    output.push_already_escaped(itoa::Buffer::new().format(*self));
                 }
             }
         )*
@@ -272,8 +272,8 @@ pub fn display(value: impl Display) -> impl ToHtml {
     struct DisplayWrapper<T>(T);
 
     impl<T: Display> ToHtml for DisplayWrapper<T> {
-        fn append_html_to(&self, context: &mut Context) {
-            format_args!("{0}", self.0).append_html_to(context);
+        fn append_html_to(&self, output: &mut Output) {
+            format_args!("{0}", self.0).append_html_to(output);
         }
     }
 
@@ -287,9 +287,9 @@ pub struct Html {
 }
 
 impl ToHtml for Html {
-    fn append_html_to(&self, context: &mut Context) {
+    fn append_html_to(&self, output: &mut Output) {
         // XSS-SAFETY: `Html` already contains valid HTML.
-        context.push_already_escaped(self.inner.as_ref());
+        output.push_already_escaped(self.inner.as_ref());
     }
 }
 
@@ -387,9 +387,9 @@ pub struct HtmlLazy<F> {
     action: F,
 }
 
-impl<F: Fn(&mut Context)> ToHtml for HtmlLazy<F> {
-    fn append_html_to(&self, context: &mut Context) {
-        (self.action)(context);
+impl<F: Fn(&mut Output)> ToHtml for HtmlLazy<F> {
+    fn append_html_to(&self, output: &mut Output) {
+        (self.action)(output);
     }
 }
 
@@ -514,22 +514,22 @@ mod salvo_support {
 
 #[doc(hidden)]
 pub mod macro_private {
-    use crate::{Context, Html, HtmlLazy, ToHtml, display};
+    use crate::{Html, HtmlLazy, Output, ToHtml, display};
     use alloc::string::String;
     use core::fmt::Display;
 
-    pub fn context_new(capacity: usize) -> Context {
-        Context {
+    pub fn output_new(capacity: usize) -> Output {
+        Output {
             buffer: String::with_capacity(capacity),
         }
     }
 
-    pub fn context_finish(context: Context) -> Html {
-        // XSS-SAFETY: `Context` ensures that all data written to it is escaped for HTML.
-        Html::from_already_escaped(context.buffer)
+    pub fn output_finish(output: Output) -> Html {
+        // XSS-SAFETY: `Output` ensures that all data written to it is escaped for HTML.
+        Html::from_already_escaped(output.buffer)
     }
 
-    pub fn html_lazy_new<F: Fn(&mut Context)>(action: F) -> HtmlLazy<F> {
+    pub fn html_lazy_new<F: Fn(&mut Output)>(action: F) -> HtmlLazy<F> {
         HtmlLazy { action }
     }
 
@@ -568,14 +568,14 @@ pub mod macro_private {
     impl<T: Display> ViaDisplay for ChooseToHtmlOrDisplay<T> {}
 
     impl ViaRenderTag {
-        pub fn render_to<T: ToHtml + ?Sized>(self, value: &T, context: &mut Context) {
-            value.append_html_to(context);
+        pub fn render_to<T: ToHtml + ?Sized>(self, value: &T, output: &mut Output) {
+            value.append_html_to(output);
         }
     }
 
     impl ViaDisplayTag {
-        pub fn render_to<T: Display + ?Sized>(self, value: &T, context: &mut Context) {
-            display(value).append_html_to(context);
+        pub fn render_to<T: Display + ?Sized>(self, value: &T, output: &mut Output) {
+            display(value).append_html_to(output);
         }
     }
 }
