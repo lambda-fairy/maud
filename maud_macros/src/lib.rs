@@ -8,6 +8,8 @@ mod ast;
 mod escape;
 mod generate;
 
+use std::iter;
+
 use ast::DiagnosticParse;
 use proc_macro2::{Ident, Span, TokenStream};
 use proc_macro2_diagnostics::Diagnostic;
@@ -23,13 +25,24 @@ pub fn html(input: proc_macro::TokenStream) -> proc_macro::TokenStream {
     // code size of the template itself
     let size_hint = input.to_string().len();
 
-    let expanded = expand(input, output_ident.clone());
+    let (markups, extra_tokens) = parse(input);
+
+    let expanded = markups.map(move |markups| {
+        let output_ident_clone = output_ident.clone();
+        match generate::generate_maybe_string_literal(markups, output_ident_clone) {
+            Ok(literal) => quote!(maud::Html::from_already_escaped_const(#literal)),
+            Err(stmts) => quote! {
+                let mut #output_ident = maud::macro_private::output_new(#size_hint);
+                #stmts
+                maud::macro_private::output_finish(#output_ident)
+            },
+        }
+    });
 
     quote! {{
+        #extra_tokens
         extern crate maud;
-        let mut #output_ident = maud::macro_private::output_new(#size_hint);
         #expanded
-        maud::macro_private::output_finish(#output_ident)
     }}
     .into()
 }
@@ -37,39 +50,40 @@ pub fn html(input: proc_macro::TokenStream) -> proc_macro::TokenStream {
 #[proc_macro]
 pub fn html_lazy(input: proc_macro::TokenStream) -> proc_macro::TokenStream {
     let output_ident = Ident::new("__maud_output", Span::mixed_site());
-    let expanded = expand(input.into(), output_ident.clone());
+
+    let (markups, extra_tokens) = parse(input.into());
+
+    let expanded = markups.map(move |markups| {
+        let output_ident_clone = output_ident.clone();
+        let stmts = generate::generate(markups, output_ident_clone);
+        quote! {
+            maud::macro_private::html_lazy_new(move |mut #output_ident: &mut maud::Output| { #stmts })
+        }
+    });
+
     quote! {{
+        #extra_tokens
         extern crate maud;
-        maud::macro_private::html_lazy_new(move |mut #output_ident: &mut maud::Output| #expanded)
+        #expanded
     }}
     .into()
 }
 
-fn expand(input: TokenStream, output_ident: Ident) -> TokenStream {
+fn parse(input: TokenStream) -> (Option<ast::Markups<ast::Element>>, TokenStream) {
     let mut diagnostics = Vec::new();
-    let markups = match Parser::parse2(
+    let result = Parser::parse2(
         |input: ParseStream| ast::Markups::diagnostic_parse(input, &mut diagnostics),
         input,
-    ) {
-        Ok(data) => data,
-        Err(err) => {
-            let err = err.to_compile_error();
-            let diag_tokens = diagnostics.into_iter().map(Diagnostic::emit_as_expr_tokens);
-
-            return quote! {{
-                #err
-                #(#diag_tokens)*
-            }};
-        }
-    };
-
+    );
     let diag_tokens = diagnostics.into_iter().map(Diagnostic::emit_as_expr_tokens);
 
-    let stmts = generate::generate(markups, output_ident.clone());
-    quote! {{
-        extern crate alloc;
-        extern crate maud;
-        #stmts
-        #(#diag_tokens)*
-    }}
+    match result {
+        Ok(markups) => (Some(markups), diag_tokens.collect()),
+        Err(err) => (
+            None,
+            diag_tokens
+                .chain(iter::once(err.to_compile_error()))
+                .collect(),
+        ),
+    }
 }

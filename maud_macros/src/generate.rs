@@ -10,6 +10,15 @@ pub fn generate(markups: Markups<Element>, output_ident: Ident) -> TokenStream {
     build.finish()
 }
 
+pub fn generate_maybe_string_literal(
+    markups: Markups<Element>,
+    output_ident: Ident,
+) -> Result<String, TokenStream> {
+    let mut build = Builder::new(output_ident.clone());
+    Generator::new(output_ident).markups(markups, &mut build);
+    build.finish_maybe_string_literal()
+}
+
 struct Generator {
     output_ident: Ident,
 }
@@ -378,5 +387,12 @@ impl Builder {
     fn finish(mut self) -> TokenStream {
         self.cut();
         self.tokens
+    }
+
+    fn finish_maybe_string_literal(self) -> Result<String, TokenStream> {
+        if self.tokens.is_empty() {
+            return Ok(self.tail);
+        }
+        Err(self.finish())
     }
 }

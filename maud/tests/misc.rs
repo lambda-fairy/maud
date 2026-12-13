@@ -55,6 +55,22 @@ fn html_lazy_defers_rendering() {
 }
 
 #[test]
+fn html_static_content_is_const() {
+    const RESULT: Html = html! {
+        p {
+            "Hello, "
+            a href="https://example.com" { "Pinkie Pie" }
+            "!"
+        }
+    };
+
+    assert_eq!(
+        RESULT.into_string(),
+        r#"<p>Hello, <a href="https://example.com">Pinkie Pie</a>!</p>"#
+    );
+}
+
+#[test]
 fn issue_97() {
     struct Pinkie;
     impl ToHtml for Pinkie {
