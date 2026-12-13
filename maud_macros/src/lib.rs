@@ -1,4 +1,4 @@
-#![doc(html_root_url = "https://docs.rs/maud_macros/0.27.0")]
+#![doc(html_root_url = "https://docs.rs/maud_macros/0.28.0")]
 #![allow(clippy::large_enum_variant)]
 #![allow(clippy::needless_pass_by_value)]
 

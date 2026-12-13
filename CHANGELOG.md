@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.28.0] - 2026-12-13
+
 - Update to Rust 2024
   [#487](https://github.com/lambda-fairy/maud/pull/487)
 - Add support for embedding HTML-safe JSON into pages
