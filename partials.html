@@ -1,0 +1,49 @@
+<!DOCTYPE html><meta charset="utf-8"><title>Partials
+ – Maud, a macro for writing HTML</title><link rel="stylesheet" href="styles.css"><meta name="theme-color" content="#808"><meta name="viewport" content="width=device-width"><header><h1><a href=".">maud</a></h1></header><nav><ul><li><a href="getting-started.html">Getting started</a></li><li><a href="text-escaping.html">Text and escaping</a></li><li><a href="elements-attributes.html">Elements and attributes</a></li><li><a href="splices-toggles.html">Splices and toggles</a></li><li><a href="control-structures.html">Control structures</a></li><li><b>Partials</b></li><li><a href="render-trait.html">The <code>ToHtml</code> trait</a></li><li><a href="web-frameworks.html">Web framework integration</a></li><li><a href="faq.html">Frequently asked questions</a></li></ul><ul><li><a href="https://docs.rs/maud/">API documentation</a></li><li><a href="https://github.com/lambda-fairy/maud">GitHub</a></li></ul></nav><main><h2>Partials</h2><p>Maud does not have a built-in concept of partials or sub-templates.
+Instead, compose templates with functions that return <code>impl ToHtml</code>.
+Use <code>html_lazy!</code> instead of <code>html!</code> to avoid intermediate allocations.</p>
+<p>The following example defines a <code>header</code> and <code>footer</code> function.
+These functions are combined to form the final <code>page</code>.</p>
+<pre style="background-color:#ffeeff;"><code class="language-rust"><span style="font-weight:bold;color:#a71d5d;">use </span><span style="color:#323232;">maud::{</span><span style="color:#0086b3;">DOCTYPE</span><span style="color:#323232;">, ToHtml, html_lazy};
+</span><span style="color:#323232;">
+</span><span style="font-style:italic;color:#969896;">/// A basic header with a dynamic `page_title`.
+</span><span style="font-weight:bold;color:#a71d5d;">fn </span><span style="font-weight:bold;color:#795da3;">header</span><span style="color:#323232;">(page_title: </span><span style="font-weight:bold;color:#a71d5d;">&amp;str</span><span style="color:#323232;">) -&gt; impl ToHtml {
+</span><span style="color:#323232;">    html_lazy! {
+</span><span style="color:#323232;">        (</span><span style="color:#0086b3;">DOCTYPE</span><span style="color:#323232;">)
+</span><span style="color:#323232;">        meta charset</span><span style="font-weight:bold;color:#a71d5d;">=</span><span style="color:#183691;">&quot;utf-8&quot;</span><span style="color:#323232;">;
+</span><span style="color:#323232;">        title { (page_title) }
+</span><span style="color:#323232;">    }
+</span><span style="color:#323232;">}
+</span><span style="color:#323232;">
+</span><span style="font-style:italic;color:#969896;">/// A static footer.
+</span><span style="font-weight:bold;color:#a71d5d;">fn </span><span style="font-weight:bold;color:#795da3;">footer</span><span style="color:#323232;">() -&gt; impl ToHtml {
+</span><span style="color:#323232;">    html_lazy! {
+</span><span style="color:#323232;">        footer {
+</span><span style="color:#323232;">            a href</span><span style="font-weight:bold;color:#a71d5d;">=</span><span style="color:#183691;">&quot;rss.atom&quot; </span><span style="color:#323232;">{ </span><span style="color:#183691;">&quot;RSS Feed&quot; </span><span style="color:#323232;">}
+</span><span style="color:#323232;">        }
+</span><span style="color:#323232;">    }
+</span><span style="color:#323232;">}
+</span><span style="color:#323232;">
+</span><span style="font-style:italic;color:#969896;">/// The final page template, including `header` and `footer`.
+</span><span style="font-style:italic;color:#969896;">///
+</span><span style="font-style:italic;color:#969896;">/// Additionally takes a `greeting_box` that implements `ToHtml`.
+</span><span style="font-weight:bold;color:#a71d5d;">pub fn </span><span style="font-weight:bold;color:#795da3;">page</span><span style="color:#323232;">(title: </span><span style="font-weight:bold;color:#a71d5d;">&amp;str</span><span style="color:#323232;">, greeting_box: impl ToHtml) -&gt; impl ToHtml {
+</span><span style="color:#323232;">    html_lazy! {
+</span><span style="color:#323232;">        </span><span style="font-style:italic;color:#969896;">// Add the header markup to the page
+</span><span style="color:#323232;">        (</span><span style="color:#62a35c;">header</span><span style="color:#323232;">(title))
+</span><span style="color:#323232;">        h1 { (title) }
+</span><span style="color:#323232;">        (greeting_box)
+</span><span style="color:#323232;">        (</span><span style="color:#62a35c;">footer</span><span style="color:#323232;">())
+</span><span style="color:#323232;">    }
+</span><span style="color:#323232;">}
+</span></code></pre>
+<p>Using the <code>page</code> function will return the markup for the whole page.
+Call <code>.to_html()</code> to render it when a concrete <code>Html</code> value is needed:</p>
+<pre style="background-color:#ffeeff;"><code class="language-rust"><span style="font-weight:bold;color:#a71d5d;">use </span><span style="color:#323232;">maud::ToHtml;
+</span><span style="color:#323232;">
+</span><span style="font-weight:bold;color:#a71d5d;">let</span><span style="color:#323232;"> page </span><span style="font-weight:bold;color:#a71d5d;">= </span><span style="color:#62a35c;">page</span><span style="color:#323232;">(</span><span style="color:#183691;">&quot;Hello!&quot;</span><span style="color:#323232;">, html_lazy! {
+</span><span style="color:#323232;">    div { </span><span style="color:#183691;">&quot;Greetings, Maud.&quot; </span><span style="color:#323232;">}
+</span><span style="color:#323232;">}).</span><span style="color:#62a35c;">to_html</span><span style="color:#323232;">();
+</span><span style="color:#323232;">println!(</span><span style="color:#183691;">&quot;</span><span style="color:#0086b3;">{}</span><span style="color:#183691;">&quot;</span><span style="color:#323232;">, page.</span><span style="color:#62a35c;">into_string</span><span style="color:#323232;">());
+</span></code></pre>
+</main><footer><p><a href="https://github.com/lambda-fairy/maud/tree/d814806e913e9d20cd1c1ac50105f61e1b979a71">v0.28.0</a></p></footer>
