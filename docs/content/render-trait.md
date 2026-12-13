@@ -12,19 +12,32 @@ When writing a web page, it can be annoying to write `link rel="stylesheet"` ove
 This example provides a shorthand for linking to CSS stylesheets.
 
 Note the use of [`html_lazy!`][html_lazy].
-This avoids an intermediate allocation and writes to the `Context` directly.
+This avoids an intermediate allocation and writes to the `Output` directly.
 
 ```rust
-use maud::{Context, ToHtml, html_lazy};
+use maud::{Output, ToHtml, html_lazy};
 
 /// Links to a CSS stylesheet at the given path.
 struct Css(&'static str);
 
 impl ToHtml for Css {
-    fn append_html_to(&self, context: &mut Context) {
-        context.push(html_lazy! {
+    fn append_html_to(&self, output: &mut Output) {
+        output.push(html_lazy! {
             link rel="stylesheet" type="text/css" href=(self.0);
         });
+    }
+}
+```
+
+In this case, since the result of `html_lazy!` already implements `ToHtml`, you can return that instead.
+
+```rust
+use maud::{ToHtml, html_lazy};
+
+/// Links to a CSS stylesheet at the given path.
+fn css(url: &'static str) -> impl ToHtml {
+    html_lazy! {
+        link rel="stylesheet" type="text/css" href=(url);
     }
 }
 ```
@@ -35,10 +48,10 @@ When debugging an application, it can be useful to see its internal state.
 But these internal data types often don't implement `Display`.
 This wrapper lets us use the [`Debug`][Debug] trait instead.
 
-`Context` escapes text written to it, so formatting directly into it is safe.
+`Output` escapes text written to it, so formatting directly into it is safe.
 
 ```rust
-use maud::{Context, ToHtml};
+use maud::{Output, ToHtml};
 use std::fmt;
 use std::fmt::Write as _;
 
@@ -46,8 +59,8 @@ use std::fmt::Write as _;
 struct Debug<T: fmt::Debug>(T);
 
 impl<T: fmt::Debug> ToHtml for Debug<T> {
-    fn append_html_to(&self, context: &mut Context) {
-        write!(context, "{:?}", self.0).unwrap();
+    fn append_html_to(&self, output: &mut Output) {
+        write!(output, "{:?}", self.0).unwrap();
     }
 }
 ```
@@ -60,14 +73,14 @@ We also use the [`ammonia`][ammonia] library, which sanitizes the resulting mark
 
 ```rust
 use ammonia;
-use maud::{Context, Html, ToHtml};
+use maud::{Html, Output, ToHtml};
 use pulldown_cmark::{Parser, html};
 
 /// Renders a block of Markdown using `pulldown-cmark`.
 struct Markdown<T>(T);
 
 impl<T: AsRef<str>> ToHtml for Markdown<T> {
-    fn append_html_to(&self, context: &mut Context) {
+    fn append_html_to(&self, output: &mut Output) {
         // Generate raw HTML
         let mut unsafe_html = String::new();
         let parser = Parser::new(self.0.as_ref());
@@ -75,7 +88,7 @@ impl<T: AsRef<str>> ToHtml for Markdown<T> {
         // Sanitize it with ammonia
         let safe_html = ammonia::clean(&unsafe_html);
         // XSS-SAFETY: ammonia sanitizes the generated HTML.
-        context.push_already_escaped(&safe_html);
+        output.push_already_escaped(&safe_html);
     }
 }
 ```

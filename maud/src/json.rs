@@ -72,7 +72,7 @@
 use serde::Serialize;
 use serde_json::ser::{CharEscape::AsciiControl, CompactFormatter, Formatter};
 
-use crate::{Context, ToHtml};
+use crate::{Output, ToHtml};
 
 /// A wrapper that renders the inner value as HTML-safe JSON.
 ///
@@ -91,10 +91,10 @@ use crate::{Context, ToHtml};
 pub struct Json<T: Serialize>(pub T);
 
 impl<T: Serialize> ToHtml for Json<T> {
-    fn append_html_to(&self, context: &mut Context) {
+    fn append_html_to(&self, output: &mut Output) {
         // SAFETY: We trust `serde_json` to produce UTF-8; see also the
         // commentary in `HtmlSafeJsonFormatter` for why it is UTF-8 safe.
-        let mut writer = unsafe { context.buffer.as_mut_vec() };
+        let mut writer = unsafe { output.buffer.as_mut_vec() };
         let mut serializer =
             serde_json::ser::Serializer::with_formatter(&mut writer, HtmlSafeJsonFormatter);
         self.0
@@ -106,16 +106,16 @@ impl<T: Serialize> ToHtml for Json<T> {
 /// Unlike with general [`Json`] values, this implementation cannot panic, as
 /// the data is already JSON-serializable by construction.
 impl ToHtml for serde_json::Value {
-    fn append_html_to(&self, context: &mut Context) {
-        Json(self).append_html_to(context);
+    fn append_html_to(&self, output: &mut Output) {
+        Json(self).append_html_to(output);
     }
 }
 
 /// Unlike with general [`Json`] values, this implementation cannot panic, as
 /// the data is already JSON-serializable by construction.
 impl ToHtml for serde_json::value::RawValue {
-    fn append_html_to(&self, context: &mut Context) {
-        Json(self).append_html_to(context);
+    fn append_html_to(&self, output: &mut Output) {
+        Json(self).append_html_to(output);
     }
 }
 
