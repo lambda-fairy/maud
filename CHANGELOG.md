@@ -2,18 +2,26 @@
 
 ## [Unreleased]
 
+## [0.28.0] - 2026-12-13
+
 - Update to Rust 2024
   [#487](https://github.com/lambda-fairy/maud/pull/487)
 - Add support for embedding HTML-safe JSON into pages
   [#483](https://github.com/lambda-fairy/maud/pull/483)
+  [#521](https://github.com/lambda-fairy/maud/pull/521)
+  [#522](https://github.com/lambda-fairy/maud/pull/522)
 - Support platforms witout `alloc::sync` support.
   [#492](https://github.com/lambda-fairy/maud/pull/492)
 - Remove Tide support and documentation references.
   [#501](https://github.com/lambda-fairy/maud/pull/501)
 - Rewrite API
   [#511](https://github.com/lambda-fairy/maud/pull/511)
+  [#524](https://github.com/lambda-fairy/maud/pull/524)
+  [#525](https://github.com/lambda-fairy/maud/pull/525)
 - Actix Web: Remove the `MessageBody` implementation for `Html`
   [#514](https://github.com/lambda-fairy/maud/pull/514)
+- Ensure that static templates are `const`
+  [#526](https://github.com/lambda-fairy/maud/pull/526)
 
 
 ## [0.27.0] - 2025-02-02
@@ -342,7 +350,8 @@
 - Update to latest syntax extension API
 
 
-[Unreleased]: https://github.com/lambda-fairy/maud/compare/v0.27.0...HEAD
+[Unreleased]: https://github.com/lambda-fairy/maud/compare/v0.28.0...HEAD
+[0.28.0]: https://github.com/lambda-fairy/maud/compare/v0.27.0...v0.28.0
 [0.27.0]: https://github.com/lambda-fairy/maud/compare/v0.26.0...v0.27.0
 [0.26.0]: https://github.com/lambda-fairy/maud/compare/v0.25.0...v0.26.0
 [0.25.0]: https://github.com/lambda-fairy/maud/compare/v0.24.0...v0.25.0

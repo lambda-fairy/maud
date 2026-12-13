@@ -7,7 +7,7 @@
 //!
 //! [book]: https://maud.lambda.xyz/
 
-#![doc(html_root_url = "https://docs.rs/maud/0.27.0")]
+#![doc(html_root_url = "https://docs.rs/maud/0.28.0")]
 
 extern crate alloc;
 
