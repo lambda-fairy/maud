@@ -20,7 +20,9 @@ use core::fmt::{self, Arguments, Display, Write};
 ///
 /// [book]: https://maud.lambda.xyz/
 ///
-/// # Example
+/// # Examples
+///
+/// Simple example:
 ///
 /// ```
 /// use maud::html;
@@ -30,6 +32,17 @@ use core::fmt::{self, Arguments, Display, Write};
 ///     p { "Hi, " (name) "!" }
 /// };
 /// assert_eq!(template.into_string(), "<p>Hi, Lyra!</p>");
+/// ```
+///
+/// If there is no dynamic content in the template, the result is `const`:
+///
+/// ```
+/// use maud::{Html, html};
+///
+/// const ANALYTICS: Html = html! {
+///     script { "startAnalytics();" }
+/// };
+/// assert_eq!(ANALYTICS.into_string(), "<script>startAnalytics();</script>");
 /// ```
 pub use maud_macros::html;
 
