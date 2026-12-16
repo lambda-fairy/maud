@@ -4,10 +4,10 @@ use proc_macro2::TokenStream;
 use proc_macro2_diagnostics::{Diagnostic, SpanDiagnosticExt};
 use quote::ToTokens;
 use syn::{
-    Error, Expr, Ident, Lit, LitBool, LitInt, LitStr, Local, Pat, Stmt, braced, bracketed,
+    Error, Expr, Ident, Lit, LitBool, LitInt, LitStr, Pat, braced, bracketed,
     ext::IdentExt,
     parenthesized,
-    parse::{Lookahead1, Parse, ParseStream, discouraged::Speculative},
+    parse::{Lookahead1, Parse, ParseStream},
     punctuated::{Pair, Punctuated},
     spanned::Spanned,
     token::{
@@ -104,7 +104,7 @@ impl<E: MaybeElement> DiagnosticParse for Markup<E> {
         let markup = Self::diagnostic_parse_in_block(input, diagnostics)?;
 
         if let Self::ControlFlow(ControlFlow {
-            kind: ControlFlowKind::Let(_) | ControlFlowKind::LetElse(_),
+            kind: ControlFlowKind::Let(_),
             ..
         }) = &markup
         {
@@ -805,19 +805,7 @@ impl<E: MaybeElement> DiagnosticParse for ControlFlow<E> {
                 } else if lookahead.peek(Match) {
                     ControlFlowKind::Match(input.diagnostic_parse(diagnostics)?)
                 } else if lookahead.peek(Let) {
-                    let fork = input.fork();
-                    let mut let_else_diagnostics = Vec::new();
-                    if let Ok(let_else) = fork.diagnostic_parse(&mut let_else_diagnostics) {
-                        input.advance_to(&fork);
-                        diagnostics.extend(let_else_diagnostics);
-                        ControlFlowKind::LetElse(let_else)
-                    } else {
-                        let Stmt::Local(local) = input.parse()? else {
-                            unreachable!()
-                        };
-
-                        ControlFlowKind::Let(local)
-                    }
+                    ControlFlowKind::Let(input.diagnostic_parse(diagnostics)?)
                 } else {
                     return Err(lookahead.error());
                 }
@@ -831,7 +819,6 @@ impl<E: ToTokens> ToTokens for ControlFlow<E> {
         self.at_token.to_tokens(tokens);
         match &self.kind {
             ControlFlowKind::Let(local) => local.to_tokens(tokens),
-            ControlFlowKind::LetElse(let_else) => let_else.to_tokens(tokens),
             ControlFlowKind::If(if_) => if_.to_tokens(tokens),
             ControlFlowKind::For(for_) => for_.to_tokens(tokens),
             ControlFlowKind::While(while_) => while_.to_tokens(tokens),
@@ -842,8 +829,7 @@ impl<E: ToTokens> ToTokens for ControlFlow<E> {
 
 #[derive(Debug, Clone)]
 pub enum ControlFlowKind<E> {
-    Let(Local),
-    LetElse(LetElse<E>),
+    Let(LetExpr<E>),
     If(IfExpr<E>),
     For(ForExpr<E>),
     While(WhileExpr<E>),
@@ -851,17 +837,20 @@ pub enum ControlFlowKind<E> {
 }
 
 #[derive(Debug, Clone)]
-pub struct LetElse<E> {
+pub struct LetExpr<E> {
     pub let_token: Let,
     pub pat: Pat,
-    pub eq_token: Eq,
-    pub expr: Expr,
-    pub else_token: Else,
-    pub body: Block<E>,
-    pub semi_token: Option<Semi>,
+    pub kind: LetKind<E>,
 }
 
-impl<E: MaybeElement> DiagnosticParse for LetElse<E> {
+#[derive(Debug, Clone)]
+pub enum LetKind<E> {
+    NoInit(Semi),
+    Init(Eq, Expr, Semi),
+    InitElse(Eq, Expr, Else, Block<E>, Option<Semi>),
+}
+
+impl<E: MaybeElement> DiagnosticParse for LetExpr<E> {
     fn diagnostic_parse(
         input: ParseStream,
         diagnostics: &mut Vec<Diagnostic>,
@@ -880,33 +869,51 @@ impl<E: MaybeElement> DiagnosticParse for LetElse<E> {
             });
         }
 
-        let eq_token = input.parse()?;
-        let expr = input.call(Expr::parse_without_eager_brace)?;
-        let else_token = input.parse()?;
-        let body = input.diagnostic_parse(diagnostics)?;
-        let semi_token = input.parse().ok();
+        let kind = if input.peek(Eq) {
+            let eq = input.parse()?;
+            let expr = input.parse()?;
+            if input.peek(Else) {
+                LetKind::InitElse(
+                    eq,
+                    expr,
+                    input.parse()?,
+                    input.diagnostic_parse(diagnostics)?,
+                    input.parse()?,
+                )
+            } else {
+                LetKind::Init(eq, expr, input.parse()?)
+            }
+        } else {
+            LetKind::NoInit(input.parse()?)
+        };
 
         Ok(Self {
             let_token,
             pat,
-            eq_token,
-            expr,
-            else_token,
-            body,
-            semi_token,
+            kind,
         })
     }
 }
 
-impl<E: ToTokens> ToTokens for LetElse<E> {
+impl<E: ToTokens> ToTokens for LetExpr<E> {
     fn to_tokens(&self, tokens: &mut TokenStream) {
         self.let_token.to_tokens(tokens);
         self.pat.to_tokens(tokens);
-        self.eq_token.to_tokens(tokens);
-        self.expr.to_tokens(tokens);
-        self.else_token.to_tokens(tokens);
-        self.body.to_tokens(tokens);
-        self.semi_token.to_tokens(tokens);
+        match &self.kind {
+            LetKind::NoInit(semi) => semi.to_tokens(tokens),
+            LetKind::Init(eq, expr, semi) => {
+                eq.to_tokens(tokens);
+                expr.to_tokens(tokens);
+                semi.to_tokens(tokens);
+            }
+            LetKind::InitElse(eq, expr, else_token, body, semi) => {
+                eq.to_tokens(tokens);
+                expr.to_tokens(tokens);
+                else_token.to_tokens(tokens);
+                body.to_tokens(tokens);
+                semi.to_tokens(tokens);
+            }
+        }
     }
 }
 

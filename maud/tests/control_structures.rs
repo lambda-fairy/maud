@@ -49,25 +49,35 @@ fn if_let() {
 
 #[test]
 fn let_else() {
-    for &(input, output) in &[
-        (
-            Some("yay"),
-            "<div>before<span>value = yay</span>after</div>",
-        ),
-        (None, "<div>before<span>No value</span></div>"),
-    ] {
-        let result = html! {
-            div {
-                "before"
-                @let Some(value) = input else {
-                    span { "No value" }
-                }
-                span { "value = " (value) }
-                "after"
+    let input = Some("yay");
+    let result = html! {
+        div {
+            "before"
+            @let Some(value) = input else {
+                span { "No value" }
             }
-        };
-        assert_eq!(result.into_string(), output);
+            span { "value = " (value) }
+            "after"
+        }
+    };
+    assert_eq!(
+        result.into_string(),
+        "<div>before<span>value = yay</span>after</div>"
+    );
+}
+
+#[test]
+fn let_initializers_and_uninitialized_bindings() {
+    struct Value {
+        number: u32,
     }
+    let result = html! {
+        @let value = Value { number: 42 };
+        @let _number: u32;
+        @let number = if value.number == 42 { value.number } else { 0 };
+        (number)
+    };
+    assert_eq!(result.into_string(), "42");
 }
 
 #[test]

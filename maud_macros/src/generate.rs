@@ -1,6 +1,9 @@
 use proc_macro2::{Ident, Span, TokenStream};
 use quote::{ToTokens, quote};
-use syn::{Expr, Local, parse_quote, token::Brace};
+use syn::{
+    Expr, Pat, parse_quote,
+    token::{Brace, Else, Eq, Let},
+};
 
 use crate::{ast::*, escape};
 
@@ -27,12 +30,20 @@ impl Generator {
         let mut markups = markups.markups.into_iter();
         while let Some(markup) = markups.next() {
             if let Markup::ControlFlow(ControlFlow {
-                kind: ControlFlowKind::LetElse(let_else),
+                kind:
+                    ControlFlowKind::Let(LetExpr {
+                        let_token,
+                        pat,
+                        kind: LetKind::InitElse(eq, expr, else_token, body, _),
+                    }),
                 ..
             }) = markup
             {
                 self.control_flow_let_else(
-                    let_else,
+                    let_token,
+                    pat,
+                    (eq, expr),
+                    (else_token, body),
                     Markups {
                         markups: markups.collect(),
                     },
@@ -203,14 +214,36 @@ impl Generator {
     fn control_flow<E: Into<Element>>(&self, control_flow: ControlFlow<E>, build: &mut Builder) {
         match control_flow.kind {
             ControlFlowKind::If(if_) => self.control_flow_if(if_, build),
-            ControlFlowKind::Let(let_) => self.control_flow_let(let_, build),
-            ControlFlowKind::LetElse(let_else) => self.control_flow_let_else(
-                let_else,
-                Markups {
-                    markups: Vec::new(),
-                },
-                build,
-            ),
+            ControlFlowKind::Let(let_) => match let_ {
+                LetExpr {
+                    let_token,
+                    pat,
+                    kind: LetKind::InitElse(eq, expr, else_token, body, _),
+                } => {
+                    self.control_flow_let_else(
+                        let_token,
+                        pat,
+                        (eq, expr),
+                        (else_token, body),
+                        Markups {
+                            markups: Vec::new(),
+                        },
+                        build,
+                    );
+                }
+                LetExpr {
+                    let_token,
+                    pat,
+                    kind: LetKind::NoInit(semi),
+                } => {
+                    build.push_tokens(quote!(#let_token #pat #semi));
+                }
+                LetExpr {
+                    let_token,
+                    pat,
+                    kind: LetKind::Init(eq, expr, semi),
+                } => build.push_tokens(quote!(#let_token #pat #eq #expr #semi)),
+            },
             ControlFlowKind::For(for_) => self.control_flow_for(for_, build),
             ControlFlowKind::While(while_) => self.control_flow_while(while_, build),
             ControlFlowKind::Match(match_) => self.control_flow_match(match_, build),
@@ -247,21 +280,12 @@ impl Generator {
         }
     }
 
-    fn control_flow_let(&self, let_: Local, build: &mut Builder) {
-        build.push_tokens(let_.to_token_stream());
-    }
-
     fn control_flow_let_else<E: Into<Element>>(
         &self,
-        LetElse {
-            let_token,
-            pat,
-            eq_token,
-            expr,
-            else_token,
-            body,
-            semi_token: _,
-        }: LetElse<E>,
+        let_token: Let,
+        pat: Pat,
+        (eq_token, expr): (Eq, Expr),
+        (else_token, body): (Else, Block<E>),
         rest: Markups<E>,
         build: &mut Builder,
     ) {
