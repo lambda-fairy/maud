@@ -93,8 +93,7 @@ html! {
 
 ## `@let` / `else`
 
-Use `@let` with `else` to render fallback markup and stop processing the
-current enclosing block when the pattern does not match:
+Use `@let` with `else` to render fallback markup and stop processing the current enclosing block when the pattern does not match:
 
 ```rust
 let value = Some("Lyra");
