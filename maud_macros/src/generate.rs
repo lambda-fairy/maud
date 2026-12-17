@@ -75,7 +75,12 @@ impl Generator {
 
     fn splice(&self, expr: Expr, build: &mut Builder) {
         let output_ident = &self.output_ident;
-        build.push_tokens(quote!(maud::macro_private::render_to!(&(#expr), &mut #output_ident);));
+        build.push_tokens(quote! {
+            match (#expr) {
+                #[allow(unreachable_code, unreachable_patterns)]
+                ref value => maud::macro_private::render_to!(value, &mut #output_ident),
+            }
+        });
     }
 
     fn element(&self, element: Element, build: &mut Builder) {

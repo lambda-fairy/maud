@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- Silence `unreachable_code` warning for diverging splices
+  [#529](https://github.com/lambda-fairy/maud/pull/529)
+
 ## [0.28.0] - 2026-12-13
 
 - Update to Rust 2024
