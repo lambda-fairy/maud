@@ -4,7 +4,7 @@ use proc_macro2::TokenStream;
 use proc_macro2_diagnostics::{Diagnostic, SpanDiagnosticExt};
 use quote::ToTokens;
 use syn::{
-    Error, Expr, Ident, Lit, LitBool, LitInt, LitStr, Local, Pat, Stmt, braced, bracketed,
+    Error, Expr, Ident, Lit, LitBool, LitInt, LitStr, Pat, braced, bracketed,
     ext::IdentExt,
     parenthesized,
     parse::{Lookahead1, Parse, ParseStream},
@@ -805,11 +805,7 @@ impl<E: MaybeElement> DiagnosticParse for ControlFlow<E> {
                 } else if lookahead.peek(Match) {
                     ControlFlowKind::Match(input.diagnostic_parse(diagnostics)?)
                 } else if lookahead.peek(Let) {
-                    let Stmt::Local(local) = input.parse()? else {
-                        unreachable!()
-                    };
-
-                    ControlFlowKind::Let(local)
+                    ControlFlowKind::Let(input.diagnostic_parse(diagnostics)?)
                 } else {
                     return Err(lookahead.error());
                 }
@@ -833,11 +829,92 @@ impl<E: ToTokens> ToTokens for ControlFlow<E> {
 
 #[derive(Debug, Clone)]
 pub enum ControlFlowKind<E> {
-    Let(Local),
+    Let(LetExpr<E>),
     If(IfExpr<E>),
     For(ForExpr<E>),
     While(WhileExpr<E>),
     Match(MatchExpr<E>),
+}
+
+#[derive(Debug, Clone)]
+pub struct LetExpr<E> {
+    pub let_token: Let,
+    pub pat: Pat,
+    pub kind: LetKind<E>,
+}
+
+#[derive(Debug, Clone)]
+pub enum LetKind<E> {
+    NoInit(Semi),
+    Init(Eq, Expr, Semi),
+    InitElse(Eq, Expr, Else, Block<E>, Option<Semi>),
+}
+
+impl<E: MaybeElement> DiagnosticParse for LetExpr<E> {
+    fn diagnostic_parse(
+        input: ParseStream,
+        diagnostics: &mut Vec<Diagnostic>,
+    ) -> syn::Result<Self> {
+        let let_token = input.parse()?;
+        let mut pat = input.call(Pat::parse_single)?;
+
+        if input.peek(Colon) {
+            let colon_token = input.parse()?;
+            let ty = input.parse()?;
+            pat = Pat::Type(syn::PatType {
+                attrs: Vec::new(),
+                pat: Box::new(pat),
+                colon_token,
+                ty: Box::new(ty),
+            });
+        }
+
+        let kind = if input.peek(Eq) {
+            let eq = input.parse()?;
+            let expr = input.parse()?;
+            if input.peek(Else) {
+                LetKind::InitElse(
+                    eq,
+                    expr,
+                    input.parse()?,
+                    input.diagnostic_parse(diagnostics)?,
+                    input.parse()?,
+                )
+            } else {
+                LetKind::Init(eq, expr, input.parse()?)
+            }
+        } else {
+            LetKind::NoInit(input.parse()?)
+        };
+
+        Ok(Self {
+            let_token,
+            pat,
+            kind,
+        })
+    }
+}
+
+impl<E: ToTokens> ToTokens for LetExpr<E> {
+    fn to_tokens(&self, tokens: &mut TokenStream) {
+        self.let_token.to_tokens(tokens);
+        self.pat.to_tokens(tokens);
+        match &self.kind {
+            LetKind::NoInit(semi) => semi.to_tokens(tokens),
+            LetKind::Init(eq, expr, semi) => {
+                eq.to_tokens(tokens);
+                expr.to_tokens(tokens);
+                semi.to_tokens(tokens);
+            }
+            LetKind::InitElse(eq, expr, else_token, body, semi) => {
+                eq.to_tokens(tokens);
+                expr.to_tokens(tokens);
+                else_token.to_tokens(tokens);
+                body.to_tokens(tokens);
+                semi.to_tokens(tokens);
+            }
+        }
+    }
 }
 
 #[derive(Debug, Clone)]

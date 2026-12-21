@@ -50,6 +50,74 @@ fn if_let() {
 }
 
 #[test]
+fn let_else() {
+    let input = Some("yay");
+    let result = html! {
+        div {
+            "before"
+            @let Some(value) = input else {
+                span { "No value" }
+            }
+            span { "value = " (value) }
+            "after"
+        }
+    };
+    assert_eq!(
+        result.into_string(),
+        "<div>before<span>value = yay</span>after</div>"
+    );
+}
+
+#[test]
+fn let_initializers_and_uninitialized_bindings() {
+    struct Value {
+        number: u32,
+    }
+    let result = html! {
+        @let value = Value { number: 42 };
+        @let _number: u32;
+        @let number = if value.number == 42 { value.number } else { 0 };
+        (number)
+    };
+    assert_eq!(result.into_string(), "42");
+}
+
+#[test]
+fn let_else_stops_only_current_block() {
+    let result = html! {
+        section {
+            div {
+                @let Some(_value) = None::<&str> else {
+                    "fallback"
+                };
+                "unreachable"
+            }
+            "after"
+        }
+    };
+
+    assert_eq!(
+        result.into_string(),
+        "<section><div>fallback</div>after</section>"
+    );
+}
+
+#[test]
+fn let_else_stops_only_current_iteration() {
+    let inputs = [Some("one"), None, Some("three")];
+    let result = html! {
+        @for input in inputs {
+            @let Some(value) = input else {
+                "missing"
+            }
+            (value) ","
+        }
+    };
+
+    assert_eq!(result.into_string(), "one,missingthree,");
+}
+
+#[test]
 fn while_expr() {
     let numbers = RefCell::new((0..3).peekable());
     let result = html! {
