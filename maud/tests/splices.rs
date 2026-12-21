@@ -27,6 +27,19 @@ fn blocks() {
 }
 
 #[test]
+#[deny(unreachable_code)]
+fn diverging() {
+    let n = 1;
+    let result = html! {
+        @match n {
+            1 => "one",
+            _ => (unreachable!()),
+        }
+    };
+    assert_eq!(result.into_string(), "one");
+}
+
+#[test]
 fn attributes() {
     let alt = "Pinkie Pie";
     let result = html! { img src="pinkie.jpg" alt=(alt); };
