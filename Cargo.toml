@@ -6,6 +6,7 @@ members = [
 exclude = [
     "docs",
     "doctest",
+    "todomvc",
 ]
 resolver = "2"
 
