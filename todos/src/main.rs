@@ -97,7 +97,7 @@ async fn toggle_todo(ToggleTodoPath { id }: ToggleTodoPath, State(state): State<
     let mut state = state.lock().expect("todo state lock poisoned");
 
     if let Some(todo) = state.todos.iter_mut().find(|todo| todo.id == id) {
-        todo.completed = !todo.completed;
+        todo.completed.toggle();
     }
 
     todo_list(&state.todos)
