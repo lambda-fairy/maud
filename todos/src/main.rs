@@ -173,7 +173,7 @@ fn page(todos: &[Todo]) -> Html {
             head {
                 meta charset="utf-8";
                 meta name="viewport" content="width=device-width, initial-scale=1";
-                title { "Todo MVC" }
+                title { "Todos" }
                 script src="https://unpkg.com/htmx.org@2.0.4" defer {}
                 (STYLE)
             }
