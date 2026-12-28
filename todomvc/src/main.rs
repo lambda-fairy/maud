@@ -178,19 +178,23 @@ fn page(todos: &[Todo]) -> Html {
                 (STYLE)
             }
             body {
-                main {
-                    h1 { "Todos" }
-                    form
-                        hx-post=(TodosPath)
-                        hx-target="#todo-list"
-                        hx-swap="outerHTML"
-                        hx-on::after-request="this.reset()"
-                    {
-                        input #title name="title" type="text" aria-label="New todo" required autocomplete="off";
-                        button type="submit" { "Add" }
-                    }
-                    (todo_list(todos))
+                h1 { "Todos" }
+                form
+                    hx-post=(TodosPath)
+                    hx-target="#todo-list"
+                    hx-swap="outerHTML"
+                    hx-on::after-request="this.reset()"
+                {
+                    input
+                        #title
+                        name="title"
+                        type="text"
+                        aria-label="New todo"
+                        required
+                        autocomplete="off";
+                    button type="submit" { "Add" }
                 }
+                (todo_list(todos))
             }
         }
     }
