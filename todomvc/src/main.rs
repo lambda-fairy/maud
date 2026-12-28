@@ -2,9 +2,9 @@ use std::sync::{Arc, Mutex};
 
 use axum::{
     Router,
-    extract::{Form, Path, State},
-    routing::{delete, get, post},
+    extract::{Form, State},
 };
+use axum_extra::routing::{RouterExt, TypedPath};
 use maud::{DOCTYPE, Html, html};
 use serde::Deserialize;
 
@@ -26,6 +26,26 @@ struct TodoInput {
     title: String,
 }
 
+#[derive(TypedPath)]
+#[typed_path("/")]
+struct IndexPath;
+
+#[derive(TypedPath)]
+#[typed_path("/todos")]
+struct TodosPath;
+
+#[derive(TypedPath, Deserialize)]
+#[typed_path("/todos/{id}/toggle")]
+struct ToggleTodoPath {
+    id: u64,
+}
+
+#[derive(TypedPath, Deserialize)]
+#[typed_path("/todos/{id}")]
+struct DeleteTodoPath {
+    id: u64,
+}
+
 #[tokio::main]
 async fn main() {
     let state = Arc::new(Mutex::new(TodoState {
@@ -34,10 +54,10 @@ async fn main() {
     }));
 
     let app = Router::new()
-        .route("/", get(index))
-        .route("/todos", post(create_todo))
-        .route("/todos/{id}/toggle", post(toggle_todo))
-        .route("/todos/{id}", delete(delete_todo))
+        .typed_get(index)
+        .typed_post(create_todo)
+        .typed_post(toggle_todo)
+        .typed_delete(delete_todo)
         .with_state(state);
 
     let listener = tokio::net::TcpListener::bind("[::1]:3000")
@@ -47,12 +67,16 @@ async fn main() {
     axum::serve(listener, app).await.expect("server failed");
 }
 
-async fn index(State(state): State<AppState>) -> Html {
+async fn index(_: IndexPath, State(state): State<AppState>) -> Html {
     let state = state.lock().expect("todo state lock poisoned");
     page(&state.todos)
 }
 
-async fn create_todo(State(state): State<AppState>, Form(input): Form<TodoInput>) -> Html {
+async fn create_todo(
+    _: TodosPath,
+    State(state): State<AppState>,
+    Form(input): Form<TodoInput>,
+) -> Html {
     let title = input.title.trim();
     let mut state = state.lock().expect("todo state lock poisoned");
 
@@ -69,7 +93,7 @@ async fn create_todo(State(state): State<AppState>, Form(input): Form<TodoInput>
     todo_list(&state.todos)
 }
 
-async fn toggle_todo(State(state): State<AppState>, Path(id): Path<u64>) -> Html {
+async fn toggle_todo(ToggleTodoPath { id }: ToggleTodoPath, State(state): State<AppState>) -> Html {
     let mut state = state.lock().expect("todo state lock poisoned");
 
     if let Some(todo) = state.todos.iter_mut().find(|todo| todo.id == id) {
@@ -79,7 +103,7 @@ async fn toggle_todo(State(state): State<AppState>, Path(id): Path<u64>) -> Html
     todo_list(&state.todos)
 }
 
-async fn delete_todo(State(state): State<AppState>, Path(id): Path<u64>) -> Html {
+async fn delete_todo(DeleteTodoPath { id }: DeleteTodoPath, State(state): State<AppState>) -> Html {
     let mut state = state.lock().expect("todo state lock poisoned");
     state.todos.retain(|todo| todo.id != id);
     todo_list(&state.todos)
@@ -157,7 +181,7 @@ fn page(todos: &[Todo]) -> Html {
                 main {
                     h1 { "Todos" }
                     form
-                        hx-post="/todos"
+                        hx-post=(TodosPath)
                         hx-target="#todo-list"
                         hx-swap="outerHTML"
                         hx-on::after-request="this.reset()"
@@ -183,7 +207,7 @@ fn todo_list(todos: &[Todo]) -> Html {
                         input
                             type="checkbox"
                             checked[todo.completed]
-                            hx-post=(format!("/todos/{}/toggle", todo.id))
+                            hx-post=(ToggleTodoPath { id: todo.id })
                             hx-trigger="change"
                             hx-target="#todo-list"
                             hx-swap="outerHTML"
@@ -193,7 +217,7 @@ fn todo_list(todos: &[Todo]) -> Html {
                         }
                         button
                             type="button"
-                            hx-delete=(format!("/todos/{}", todo.id))
+                            hx-delete=(DeleteTodoPath { id: todo.id })
                             hx-target="#todo-list"
                             hx-swap="outerHTML"
                             aria-label={ "Delete " (todo.title) }
