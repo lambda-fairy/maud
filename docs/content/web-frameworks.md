@@ -59,7 +59,25 @@ maud = { version = "*", features = ["rocket"] }
 # ...
 ```
 
-This adds a `Responder` implementation for `Html`, so you can return the rendered result directly:
+For Rocket 0.3.x and 0.4.x, pin the maud dependency to 0.25.0 in `Cargo.toml`
+```toml
+# ...
+[dependencies]
+maud = { version = "0.25.0", features = ["rocket"] }
+# ...
+```
+
+For Rocket 0.4.11, also configure a `rust-toolchain.toml`:
+```toml
+# https://github.com/rwf2/Rocket/issues/2965
+# Upgrading beyond nightly-2024-12-15 (channel = "1.85.0") will result in the
+# following error when compiling Rocket 0.4.11:
+# error[E0520]: `to_string` specializes an item from a parent `impl`, but that
+# item is not marked `default`
+channel = "nightly-2024-12-15"
+```
+
+Maud adds a `Responder` implementation for `Html`, so you can return the rendered result directly:
 
 ```rust,no_run
 use maud::{Html, html};

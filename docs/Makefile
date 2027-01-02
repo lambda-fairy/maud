@@ -8,6 +8,11 @@ build_page := target/debug/build_page
 
 nav_json := site/nav.json
 
+has_version := $(shell git describe --tags && echo true || echo false)
+ifeq ($(has_version), false)
+    $(error Tags are not available according to git describe --tags, please execute: git fetch https://github.com/lambda-fairy/maud 'refs/tags/*:refs/tags/*')
+endif
+
 version := $(shell git describe --tags)
 hash := $(shell git rev-parse HEAD)
 
